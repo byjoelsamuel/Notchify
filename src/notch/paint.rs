@@ -7,7 +7,7 @@ use egui::{
     Response, Sense, Stroke, TextureId, Ui, Vec2,
 };
 
-use super::app::{Action, NotchApp};
+use super::app::{Action, NotchApp, PanelView};
 use super::icons;
 use super::layout::Geometry;
 use super::text::{ellipsize, mmss};
@@ -190,6 +190,25 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
         app.toggle_pin();
     }
 
+    // The view toggle sits immediately left of the pin.
+    if app.config().clipboard_history {
+        let view_rect = Rect::from_min_size(
+            Vec2::new(inner.max.x - 44.0, inner.min.y - 2.0).to_pos2(),
+            Vec2::splat(20.0),
+        );
+        let view_resp = ui.interact(view_rect, ui.scope_id().with("view"), Sense::click());
+        let painter = ui.painter_at(panel);
+        let tone = fade(if view_resp.hovered() { TEXT } else { TEXT_FAINT }, alpha);
+        match app.view() {
+            // The icon shows where the toggle goes, not where it is.
+            PanelView::Media => icons::list(&painter, view_rect, tone),
+            PanelView::Clipboard => icons::note(&painter, view_rect, tone),
+        }
+        if view_resp.clicked() {
+            app.toggle_view();
+        }
+    }
+
     draw_status(ui, panel, inner, alpha, app);
     if header_h > 0.0 {
         draw_timer(ui, panel, header, alpha, app);
@@ -197,6 +216,11 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
 
     // Everything below the header.
     let inner = Rect::from_min_max(egui::pos2(inner.min.x, inner.min.y + header_h), inner.max);
+
+    if app.view() == PanelView::Clipboard {
+        draw_clipboard(ui, panel, inner, alpha, app);
+        return action;
+    }
 
     if !has_media {
         draw_clock_face(ui, inner, alpha, app.config());
@@ -257,6 +281,100 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     }
 
     action
+}
+
+/// The clipboard history: one line per entry, newest first, click to put it back.
+///
+/// The number of rows comes from the space available rather than a fixed count, so a
+/// taller panel shows more rather than leaving a gap.
+fn draw_clipboard(ui: &mut Ui, clip: Rect, inner: Rect, alpha: f32, app: &mut NotchApp) {
+    const ROW: f32 = 19.0;
+    const FOOTER: f32 = 16.0;
+
+    let list = Rect::from_min_max(
+        inner.min + Vec2::new(0.0, 2.0),
+        egui::pos2(inner.max.x, inner.max.y - FOOTER),
+    );
+    let rows = ((list.height() / ROW).floor() as usize).max(1);
+    let previews = app.clipboard_previews(rows);
+
+    let painter = ui.painter_at(clip);
+
+    if previews.is_empty() {
+        painter.text(
+            list.center(),
+            Align2::CENTER_CENTER,
+            "Nothing copied yet",
+            FontId::proportional(12.0),
+            fade(TEXT_FAINT, alpha),
+        );
+        return;
+    }
+
+    let mut clicked: Option<usize> = None;
+    for (i, preview) in previews.iter().enumerate() {
+        let row = Rect::from_min_size(
+            egui::pos2(list.min.x, list.min.y + i as f32 * ROW),
+            Vec2::new(list.width(), ROW),
+        );
+        let resp = ui.interact(row, ui.scope_id().with(("clip", i)), Sense::click());
+        if resp.hovered() {
+            painter.rect_filled(
+                row.shrink2(Vec2::new(0.0, 1.0)),
+                CornerRadius::same(4),
+                fade(Color32::from_rgb(0x2A, 0x2A, 0x33), alpha * 0.8),
+            );
+        }
+        painter.text(
+            egui::pos2(row.min.x + 6.0, row.center().y),
+            Align2::LEFT_CENTER,
+            ellipsize(preview, 58),
+            FontId::proportional(12.0),
+            fade(if resp.hovered() { TEXT } else { TEXT_DIM }, alpha),
+        );
+        if resp.clicked() {
+            clicked = Some(i);
+        }
+    }
+
+    if let Some(index) = clicked {
+        app.copy_entry(index);
+    }
+
+    // Footer: the count on the left, a clear button on the right, replaced briefly by
+    // the confirmation after an entry goes back on the clipboard.
+    let count = app.clipboard_count();
+    painter.text(
+        egui::pos2(inner.min.x + 6.0, inner.max.y),
+        Align2::LEFT_BOTTOM,
+        format!("{count} kept"),
+        FontId::proportional(10.0),
+        fade(TEXT_FAINT, alpha),
+    );
+
+    if app.just_copied() {
+        painter.text(
+            egui::pos2(inner.max.x, inner.max.y),
+            Align2::RIGHT_BOTTOM,
+            "Copied",
+            FontId::proportional(11.0),
+            fade(ACCENT, alpha),
+        );
+    } else {
+        let clear_rect =
+            Rect::from_min_max(egui::pos2(inner.max.x - 44.0, inner.max.y - FOOTER), inner.max);
+        let clear_resp = ui.interact(clear_rect, ui.scope_id().with("clipclear"), Sense::click());
+        ui.painter_at(clip).text(
+            egui::pos2(inner.max.x, inner.max.y),
+            Align2::RIGHT_BOTTOM,
+            "Clear",
+            FontId::proportional(10.0),
+            fade(if clear_resp.hovered() { TEXT } else { TEXT_FAINT }, alpha),
+        );
+        if clear_resp.clicked() {
+            app.clipboard_clear();
+        }
+    }
 }
 
 /// The Pomodoro ring and clock, top left of the expanded panel.

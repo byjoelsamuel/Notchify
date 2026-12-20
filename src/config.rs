@@ -47,6 +47,9 @@ pub struct Config {
     /// Tint the panel from the album art's dominant colour.
     pub tint_from_art: bool,
     pub show_timer: bool,
+    pub clipboard_history: bool,
+    /// How many clipboard entries to keep.
+    pub clipboard_entries: u32,
     /// Count up with no phases instead of running a Pomodoro.
     pub stopwatch: bool,
 
@@ -84,6 +87,8 @@ impl Default for Config {
             show_album_art: true,
             tint_from_art: true,
             show_timer: true,
+            clipboard_history: true,
+            clipboard_entries: 20,
             stopwatch: false,
             work_minutes: 25.0,
             break_minutes: 5.0,

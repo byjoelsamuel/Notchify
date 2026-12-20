@@ -79,3 +79,34 @@ pub fn pin(painter: &Painter, rect: Rect, color: Color32, filled: bool) {
     }
     painter.line_segment([c + Vec2::new(0.0, r * 0.5), c + Vec2::new(0.0, r * 1.8)], stroke);
 }
+
+/// Three stacked lines: the clipboard view toggle.
+pub fn list(painter: &Painter, rect: Rect, color: Color32) {
+    let c = rect.center();
+    let half_w = rect.width() * 0.28;
+    let gap = rect.height() * 0.18;
+    for i in -1..=1 {
+        let y = c.y + i as f32 * gap;
+        painter.line_segment(
+            [Pos2::new(c.x - half_w, y), Pos2::new(c.x + half_w, y)],
+            Stroke::new(1.4, color),
+        );
+    }
+}
+
+/// A musical note: the media view toggle.
+pub fn note(painter: &Painter, rect: Rect, color: Color32) {
+    let c = rect.center();
+    let h = rect.height() * 0.30;
+    let stem_x = c.x + rect.width() * 0.14;
+    painter.line_segment(
+        [Pos2::new(stem_x, c.y - h), Pos2::new(stem_x, c.y + h * 0.6)],
+        Stroke::new(1.4, color),
+    );
+    // The flag, and the head hanging off the bottom of the stem.
+    painter.line_segment(
+        [Pos2::new(stem_x, c.y - h), Pos2::new(stem_x + rect.width() * 0.16, c.y - h * 0.5)],
+        Stroke::new(1.4, color),
+    );
+    painter.circle_filled(Pos2::new(stem_x - rect.width() * 0.10, c.y + h * 0.6), 2.2, color);
+}

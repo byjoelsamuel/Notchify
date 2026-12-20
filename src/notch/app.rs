@@ -6,6 +6,7 @@ use egui::Context;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use crate::anim::Spring;
+use crate::clipboard::ClipboardBridge;
 use crate::config::{Config, MonitorChoice};
 use crate::hotkey::HotkeyBridge;
 use crate::lyrics::fetch::LyricsBridge;
@@ -18,6 +19,13 @@ use crate::platform::{self, PxRect};
 use crate::system::{ScrollSteps, SystemBridge, SystemCommand, SystemState};
 use crate::timer::{Durations, Timer};
 
+/// What the expanded panel is showing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PanelView {
+    Media,
+    Clipboard,
+}
+
 pub struct NotchApp {
     config: Config,
 
@@ -25,6 +33,7 @@ pub struct NotchApp {
     lyrics_bridge: LyricsBridge,
     system: SystemBridge,
     hotkey: HotkeyBridge,
+    clipboard: ClipboardBridge,
 
     /// 0 collapsed, 1 fully expanded. One spring drives both axes so the panel grows as
     /// a single object rather than two independently-timed edges.
@@ -62,6 +71,9 @@ pub struct NotchApp {
     volume_shown_until: Instant,
 
     timer: Timer,
+    view: PanelView,
+    /// Shows a brief confirmation after a clipboard entry is put back.
+    copied_until: Instant,
 
     snapshot: Snapshot,
     /// The song the lyrics in hand belong to, so a track change invalidates them.
@@ -76,6 +88,7 @@ impl NotchApp {
         // needs the parsed combination.
         let hotkey = HotkeyBridge::spawn(config.hotkey());
         let timer = Timer::new(config.timer_mode());
+        let clipboard = ClipboardBridge::spawn(config.clipboard_entries as usize);
 
         Self {
             pinned: config.start_pinned,
@@ -92,10 +105,13 @@ impl NotchApp {
             lyrics_bridge: LyricsBridge::spawn(),
             system: SystemBridge::spawn(),
             hotkey,
+            clipboard,
             system_state: SystemState::default(),
             scroll: ScrollSteps::default(),
             volume_shown_until: Instant::now(),
             timer,
+            view: PanelView::Media,
+            copied_until: Instant::now(),
             open: Spring::with_constants(0.0, 210.0, 28.0),
             hwnd: None,
             last_region: None,
@@ -271,6 +287,12 @@ impl NotchApp {
         // A no-op when the mode has not changed, and a full reset when it has, since a
         // count-up reading left over from a countdown would be nonsense.
         self.timer.set_mode(self.config.timer_mode());
+        if let Ok(mut history) = self.clipboard.history().lock() {
+            history.set_capacity(self.config.clipboard_entries as usize);
+        }
+        if !self.config.clipboard_history {
+            self.view = PanelView::Media;
+        }
         // Geometry is recomputed every frame, but the region is only pushed when the
         // rectangle changes, so a size edit needs the cache invalidated to take effect.
         self.last_region = None;
@@ -475,6 +497,62 @@ impl NotchApp {
         } else {
             self.timer.reset();
         }
+    }
+
+    pub(crate) fn view(&self) -> PanelView {
+        self.view
+    }
+
+    /// Switches between the media and clipboard views, if the clipboard is enabled.
+    pub(crate) fn toggle_view(&mut self) {
+        if !self.config.clipboard_history {
+            self.view = PanelView::Media;
+            return;
+        }
+        self.view = match self.view {
+            PanelView::Media => PanelView::Clipboard,
+            PanelView::Clipboard => PanelView::Media,
+        };
+    }
+
+    /// The clipboard previews, newest first, as owned strings.
+    ///
+    /// Copied out rather than borrowed: the history is behind a mutex shared with the
+    /// watcher thread, and holding that lock across a paint would let a clipboard update
+    /// stall a frame.
+    pub(crate) fn clipboard_previews(&self, limit: usize) -> Vec<String> {
+        let Ok(history) = self.clipboard.history().lock() else { return Vec::new() };
+        if history.is_empty() {
+            return Vec::new();
+        }
+        history.entries().take(limit).map(|e| e.preview.clone()).collect()
+    }
+
+    /// Puts an entry back on the clipboard.
+    pub(crate) fn copy_entry(&mut self, index: usize) {
+        let text = {
+            let Ok(history) = self.clipboard.history().lock() else { return };
+            history.get(index).map(|e| e.text.clone())
+        };
+        if let Some(text) = text {
+            self.clipboard.set_text(&text);
+            self.copied_until = Instant::now() + std::time::Duration::from_millis(1200);
+        }
+    }
+
+    /// How many entries the history holds, which can exceed the rows on screen.
+    pub(crate) fn clipboard_count(&self) -> usize {
+        self.clipboard.history().lock().map(|h| h.len()).unwrap_or(0)
+    }
+
+    pub(crate) fn clipboard_clear(&mut self) {
+        if let Ok(mut history) = self.clipboard.history().lock() {
+            history.clear();
+        }
+    }
+
+    pub(crate) fn just_copied(&self) -> bool {
+        Instant::now() < self.copied_until
     }
 
     pub(crate) fn acrylic_ok(&self) -> bool {

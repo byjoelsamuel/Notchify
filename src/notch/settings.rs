@@ -146,6 +146,20 @@ fn body(ui: &mut egui::Ui, config: &mut Config) {
         );
 
         ui.add_space(12.0);
+        ui.heading("Clipboard");
+        ui.checkbox(&mut config.clipboard_history, "Keep a clipboard history");
+        ui.add_enabled_ui(config.clipboard_history, |ui| {
+            ui.horizontal(|ui| {
+                ui.add(egui::Slider::new(&mut config.clipboard_entries, 1..=100));
+                ui.label("Entries kept");
+            });
+            ui.label(
+                egui::RichText::new("History lives in memory only and goes when Notchify closes.")
+                    .weak(),
+            );
+        });
+
+        ui.add_space(12.0);
         ui.heading("Timer");
         ui.checkbox(&mut config.show_timer, "Show the timer");
         ui.add_enabled_ui(config.show_timer, |ui| {
