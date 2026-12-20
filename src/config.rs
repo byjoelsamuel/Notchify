@@ -36,6 +36,10 @@ pub struct Config {
     pub clock_24h: bool,
     pub show_seconds: bool,
     pub monitor: MonitorChoice,
+    /// A combination such as `Alt+Space`, or empty for no hotkey. Stored as text so the
+    /// file stays readable and a bad entry degrades to "no hotkey" rather than a
+    /// refusal to load.
+    pub hotkey: String,
 
     // Panel content
     pub show_lyrics: bool,
@@ -65,6 +69,7 @@ impl Default for Config {
             clock_24h: true,
             show_seconds: false,
             monitor: MonitorChoice::Primary,
+            hotkey: "Alt+Space".into(),
             show_lyrics: true,
             show_album_art: true,
             tint_from_art: true,
@@ -134,6 +139,11 @@ impl Config {
         }
 
         self
+    }
+
+    /// The parsed hotkey, or None when it is unset or unparseable.
+    pub fn hotkey(&self) -> Option<crate::hotkey::Hotkey> {
+        crate::hotkey::parse(&self.hotkey)
     }
 
     pub fn collapsed(&self) -> (f32, f32) {
@@ -231,6 +241,20 @@ pub fn tint_from_rgba(rgba: [u8; 4]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_default_hotkey_parses() {
+        assert!(Config::default().hotkey().is_some());
+    }
+
+    #[test]
+    fn a_bad_hotkey_degrades_to_none_rather_than_failing_to_load() {
+        let mut c = Config::default();
+        c.hotkey = "Ctrl+NotAKey".into();
+        assert_eq!(c.hotkey(), None);
+        c.hotkey = String::new();
+        assert_eq!(c.hotkey(), None);
+    }
 
     #[test]
     fn the_tint_round_trips_through_rgba() {

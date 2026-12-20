@@ -7,6 +7,7 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use crate::anim::Spring;
 use crate::config::{Config, MonitorChoice};
+use crate::hotkey::HotkeyBridge;
 use crate::lyrics::fetch::LyricsBridge;
 use crate::lyrics::lrclib::{LyricsState, Song};
 use crate::media::{Command, MediaBridge, Snapshot, Track};
@@ -22,6 +23,7 @@ pub struct NotchApp {
     media: MediaBridge,
     lyrics_bridge: LyricsBridge,
     system: SystemBridge,
+    hotkey: HotkeyBridge,
 
     /// 0 collapsed, 1 fully expanded. One spring drives both axes so the panel grows as
     /// a single object rather than two independently-timed edges.
@@ -67,6 +69,9 @@ pub struct NotchApp {
 impl NotchApp {
     pub fn new(cc: &eframe::CreationContext<'_>, config: Config) -> Self {
         paint::install_fonts(&cc.egui_ctx);
+        // Started before the config is moved into the struct, since the registration
+        // needs the parsed combination.
+        let hotkey = HotkeyBridge::spawn(config.hotkey());
 
         Self {
             pinned: config.start_pinned,
@@ -82,6 +87,7 @@ impl NotchApp {
             media: MediaBridge::spawn(),
             lyrics_bridge: LyricsBridge::spawn(),
             system: SystemBridge::spawn(),
+            hotkey,
             system_state: SystemState::default(),
             scroll: ScrollSteps::default(),
             volume_shown_until: Instant::now(),
@@ -241,6 +247,7 @@ impl NotchApp {
     /// Adopts an edited config, redoing the Win32 work that depends on its values.
     fn apply_config(&mut self, next: Config) {
         let tint_changed = next.acrylic_tint != self.config.acrylic_tint;
+        let hotkey_changed = next.hotkey != self.config.hotkey;
         // Only follow the stored pin when the window actually changed it. Otherwise
         // nudging a slider would un-pin a panel the user had pinned from the notch.
         if next.start_pinned != self.config.start_pinned {
@@ -252,6 +259,9 @@ impl NotchApp {
             if let Some(hwnd) = self.hwnd {
                 self.acrylic_ok = platform::apply_acrylic(hwnd, self.config.acrylic_tint);
             }
+        }
+        if hotkey_changed {
+            self.hotkey.set(self.config.hotkey());
         }
         // Geometry is recomputed every frame, but the region is only pushed when the
         // rectangle changes, so a size edit needs the cache invalidated to take effect.
@@ -343,6 +353,9 @@ impl eframe::App for NotchApp {
             self.last_topmost = now;
         }
 
+        if self.hotkey.pressed() {
+            self.toggle_pin();
+        }
         self.pump_settings(ctx);
 
         self.refresh_media();

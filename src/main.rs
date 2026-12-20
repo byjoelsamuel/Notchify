@@ -4,6 +4,7 @@
 
 mod anim;
 mod config;
+mod hotkey;
 mod lyrics;
 mod media;
 mod platform;

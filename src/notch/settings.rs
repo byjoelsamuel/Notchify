@@ -133,6 +133,10 @@ fn body(ui: &mut egui::Ui, config: &mut Config) {
         ui.checkbox(&mut config.start_pinned, "Start held open");
 
         ui.add_space(12.0);
+        ui.heading("Hotkey");
+        hotkey_row(ui, config);
+
+        ui.add_space(12.0);
         ui.heading("Media");
         ui.checkbox(&mut config.show_lyrics, "Synced lyrics");
         ui.checkbox(&mut config.show_album_art, "Album art");
@@ -171,6 +175,30 @@ fn body(ui: &mut egui::Ui, config: &mut Config) {
             ui.label(egui::RichText::new("Changes apply at once and are saved.").weak());
         });
     });
+}
+
+/// A free-text hotkey field, validated as it is typed.
+///
+/// Text rather than a key capture: capturing a combination means swallowing input while
+/// the field has focus, including the combinations the user needs to get out of it.
+fn hotkey_row(ui: &mut egui::Ui, config: &mut Config) {
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(&mut config.hotkey).desired_width(140.0));
+        ui.label("Hold the panel open");
+    });
+
+    let trimmed = config.hotkey.trim();
+    if trimmed.is_empty() {
+        ui.label(egui::RichText::new("No hotkey.").weak());
+    } else if let Some(parsed) = crate::hotkey::parse(trimmed) {
+        let canonical = crate::hotkey::format(parsed);
+        ui.label(egui::RichText::new(format!("Registered as {canonical}.")).weak());
+    } else {
+        ui.label(
+            egui::RichText::new("Not a combination. Try Alt+Space, Ctrl+Shift+N or Win+F12.")
+                .color(Color32::from_rgb(0xE0, 0x7A, 0x5F)),
+        );
+    }
 }
 
 fn size_row(ui: &mut egui::Ui, label: &str, value: &mut f32, range: (f32, f32)) {
