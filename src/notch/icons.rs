@@ -8,11 +8,7 @@ use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2};
 
 fn triangle(painter: &Painter, tip: Pos2, back_x: f32, half_h: f32, color: Color32) {
     painter.add(Shape::convex_polygon(
-        vec![
-            Pos2::new(back_x, tip.y - half_h),
-            Pos2::new(back_x, tip.y + half_h),
-            tip,
-        ],
+        vec![Pos2::new(back_x, tip.y - half_h), Pos2::new(back_x, tip.y + half_h), tip],
         color,
         Stroke::NONE,
     ));
@@ -81,8 +77,5 @@ pub fn pin(painter: &Painter, rect: Rect, color: Color32, filled: bool) {
     } else {
         painter.circle_stroke(c - Vec2::new(0.0, r * 0.35), r, stroke);
     }
-    painter.line_segment(
-        [c + Vec2::new(0.0, r * 0.5), c + Vec2::new(0.0, r * 1.8)],
-        stroke,
-    );
+    painter.line_segment([c + Vec2::new(0.0, r * 0.5), c + Vec2::new(0.0, r * 1.8)], stroke);
 }

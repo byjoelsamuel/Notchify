@@ -1,0 +1,6 @@
+# Matches the style the code was already written in: wide-ish lines, and short struct
+# literals, matches and `else` blocks kept on one line. Without `Max` here, rustfmt
+# explodes `LyricLine { at_ms, text }` across four lines and the parser becomes much
+# harder to read.
+max_width = 100
+use_small_heuristics = "Max"

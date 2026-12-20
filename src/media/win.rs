@@ -131,8 +131,7 @@ fn read_session(session: &Session) -> Option<Snapshot> {
 
     let controls = playback.as_ref().and_then(|p| p.Controls().ok());
     let can_next = controls.as_ref().and_then(|c| c.IsNextEnabled().ok()).unwrap_or(false);
-    let can_prev =
-        controls.as_ref().and_then(|c| c.IsPreviousEnabled().ok()).unwrap_or(false);
+    let can_prev = controls.as_ref().and_then(|c| c.IsPreviousEnabled().ok()).unwrap_or(false);
 
     let timeline = session.GetTimelineProperties().ok();
     let reported_ms = timeline

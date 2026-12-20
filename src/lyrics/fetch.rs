@@ -165,11 +165,6 @@ fn fetch(agent: &ureq::Agent, url: &str) -> Option<String> {
         return None;
     }
     let mut body = String::new();
-    response
-        .body_mut()
-        .as_reader()
-        .take(MAX_BODY)
-        .read_to_string(&mut body)
-        .ok()?;
+    response.body_mut().as_reader().take(MAX_BODY).read_to_string(&mut body).ok()?;
     Some(body)
 }

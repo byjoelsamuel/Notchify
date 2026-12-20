@@ -66,8 +66,7 @@ pub fn apply_acrylic(hwnd: isize, tint: u32) -> bool {
         let Ok(user32) = GetModuleHandleA(s!("user32.dll")) else {
             return false;
         };
-        let Some(proc) = GetProcAddress(user32.into(), s!("SetWindowCompositionAttribute"))
-        else {
+        let Some(proc) = GetProcAddress(user32, s!("SetWindowCompositionAttribute")) else {
             return false;
         };
         let set_attr: SetWindowCompositionAttributeFn = std::mem::transmute(proc);
@@ -165,10 +164,7 @@ pub fn make_overlay_window(hwnd: isize) {
     unsafe {
         let h = as_hwnd(hwnd);
         let current = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32;
-        let wanted = current
-            | WS_EX_TOOLWINDOW.0
-            | WS_EX_NOACTIVATE.0
-            | WS_EX_TOPMOST.0;
+        let wanted = current | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0;
         SetWindowLongPtrW(h, GWL_EXSTYLE, wanted as isize);
     }
     round_window_corners(hwnd);
@@ -200,10 +196,8 @@ pub fn set_topmost(hwnd: isize) {
 pub fn screen_for_window(hwnd: isize) -> PxRect {
     unsafe {
         let monitor = MonitorFromWindow(as_hwnd(hwnd), MONITOR_DEFAULTTOPRIMARY);
-        let mut info = MONITORINFO {
-            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
+        let mut info =
+            MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
         if GetMonitorInfoW(monitor, &mut info).as_bool() {
             let m = info.rcMonitor;
             PxRect::new(m.left, m.top, m.right - m.left, m.bottom - m.top)

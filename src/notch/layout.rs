@@ -63,10 +63,7 @@ impl Geometry {
 
     /// Current panel size in logical points.
     pub fn panel_size(&self, openness: f32) -> (f32, f32) {
-        (
-            lerp(COLLAPSED.0, EXPANDED.0, openness),
-            lerp(COLLAPSED.1, EXPANDED.1, openness),
-        )
+        (lerp(COLLAPSED.0, EXPANDED.0, openness), lerp(COLLAPSED.1, EXPANDED.1, openness))
     }
 
     /// The panel's rectangle within the window, in logical points. The window is the
@@ -129,11 +126,7 @@ mod tests {
         let collapsed = g.window_region(0.0);
         assert_eq!(collapsed.w, COLLAPSED.0 as i32);
         let right_gap = EXPANDED.0 as i32 - (collapsed.x + collapsed.w);
-        assert!(
-            (collapsed.x - right_gap).abs() <= 1,
-            "left {} right {right_gap}",
-            collapsed.x
-        );
+        assert!((collapsed.x - right_gap).abs() <= 1, "left {} right {right_gap}", collapsed.x);
     }
 
     #[test]

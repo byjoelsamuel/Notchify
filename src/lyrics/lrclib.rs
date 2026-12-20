@@ -94,11 +94,7 @@ pub fn get_url(song: &Song) -> String {
 }
 
 pub fn search_url(song: &Song) -> String {
-    format!(
-        "{BASE}/search?track_name={}&artist_name={}",
-        encode(&song.title),
-        encode(&song.artist)
-    )
+    format!("{BASE}/search?track_name={}&artist_name={}", encode(&song.title), encode(&song.artist))
 }
 
 /// Pulls the synced lyrics out of a response body, which is an object for `/get` and an

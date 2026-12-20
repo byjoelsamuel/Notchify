@@ -3,14 +3,14 @@
 //! a painter keeps full control of where each pixel lands.
 
 use egui::{
-    Align2, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId,
-    Rect, Response, Sense, Stroke, Ui, Vec2,
+    Align2, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Rect,
+    Response, Sense, Stroke, Ui, Vec2,
 };
 
-use super::icons;
-use super::text::{ellipsize, mmss};
-use super::layout::Geometry;
 use super::app::{Action, NotchApp};
+use super::icons;
+use super::layout::Geometry;
+use super::text::{ellipsize, mmss};
 use crate::lyrics::lrclib::LyricsState;
 use crate::lyrics::parse::index_at;
 use crate::media::Command;
@@ -32,11 +32,7 @@ pub fn install_fonts(ctx: &Context) {
         fonts.font_data.insert("segoe".into(), FontData::from_owned(bytes).into());
         // Inserted ahead of the default, which stays as the fallback so any glyph Segoe
         // UI lacks still renders.
-        fonts
-            .families
-            .entry(FontFamily::Proportional)
-            .or_default()
-            .insert(0, "segoe".into());
+        fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "segoe".into());
         ctx.set_fonts(fonts);
         return;
     }
@@ -214,14 +210,7 @@ fn draw_clock_face(ui: &Ui, inner: Rect, alpha: f32) {
     );
 }
 
-fn draw_lyrics(
-    ui: &Ui,
-    clip: Rect,
-    rect: Rect,
-    alpha: f32,
-    app: &NotchApp,
-    position_ms: u64,
-) {
+fn draw_lyrics(ui: &Ui, clip: Rect, rect: Rect, alpha: f32, app: &NotchApp, position_ms: u64) {
     let painter = ui.painter_at(clip);
     let centre = rect.center();
 
@@ -278,18 +267,15 @@ fn draw_progress(
         0.0
     };
 
-    let track_rect = Rect::from_min_size(
-        Vec2::new(inner.min.x, y).to_pos2(),
-        Vec2::new(inner.width(), 3.0),
-    );
+    let track_rect =
+        Rect::from_min_size(Vec2::new(inner.min.x, y).to_pos2(), Vec2::new(inner.width(), 3.0));
     painter.rect_filled(
         track_rect,
         CornerRadius::same(2),
         fade(Color32::from_rgba_unmultiplied(255, 255, 255, 36), alpha),
     );
     if frac > 0.0 {
-        let filled =
-            Rect::from_min_size(track_rect.min, Vec2::new(track_rect.width() * frac, 3.0));
+        let filled = Rect::from_min_size(track_rect.min, Vec2::new(track_rect.width() * frac, 3.0));
         painter.rect_filled(filled, CornerRadius::same(2), fade(ACCENT, alpha));
     }
 

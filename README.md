@@ -19,15 +19,17 @@ clean-room take: Aya's feature set, V-Notch's openness, in Rust.
 
 ## Status
 
-Early. The foundations are tested; the app around them is being built. Nothing here is
-released yet.
+Early, but there is something to run: [v0.1.0](https://github.com/byjoelsamuel/Notchify/releases/latest)
+is a pre-release built from Linux and **not yet tested on real hardware**.
 
 | | |
 |---|---|
-| ✅ | Spring animation, LRC parsing — both tested |
-| 🚧 | Notch shell: transparent always-on-top overlay with acrylic |
+| ✅ | Notch shell: transparent always-on-top overlay with acrylic |
+| ✅ | Hover expand on springs, idle clock, tray |
+| ✅ | Media controls from Windows media sessions |
+| ✅ | Time-synced lyrics from LRCLIB |
 | 🚧 | Dock |
-| ⬜ | Everything below |
+| ⬜ | Everything else below |
 
 ## Planned features
 
@@ -80,10 +82,26 @@ moving while the animation runs.
 
 ## Building
 
-Needs a Rust toolchain and Windows 10/11.
+Needs a Rust toolchain. `.cargo/config.toml` targets `x86_64-pc-windows-gnu`, so on
+Windows:
 
 ```
 cargo run --release
+```
+
+It also cross-compiles from Linux, which is how releases are built:
+
+```
+sudo apt install gcc-mingw-w64-x86-64
+rustup target add x86_64-pc-windows-gnu
+cargo build --release
+```
+
+The notch geometry, the LRC parser, the spring and the text helpers carry no Windows
+dependency, so their tests run anywhere:
+
+```
+cargo test --target x86_64-unknown-linux-gnu
 ```
 
 ## Licence

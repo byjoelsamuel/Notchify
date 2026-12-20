@@ -14,7 +14,7 @@ mod tray;
 #[cfg(windows)]
 fn main() -> eframe::Result<()> {
     use egui::ViewportBuilder;
-    use notch::{EXPANDED};
+    use notch::EXPANDED;
 
     // The window must be positioned before it is shown, or it appears centred and jumps
     // to the top edge on the first frame. Monitor size comes straight from Win32 since
@@ -44,11 +44,7 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
-    eframe::run_native(
-        "Notchify",
-        options,
-        Box::new(|cc| Ok(Box::new(notch::NotchApp::new(cc)))),
-    )
+    eframe::run_native("Notchify", options, Box::new(|cc| Ok(Box::new(notch::NotchApp::new(cc)))))
 }
 
 #[cfg(not(windows))]

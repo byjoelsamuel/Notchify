@@ -27,8 +27,8 @@ fn icon() -> Option<Icon> {
     for y in 0..S {
         for x in 0..S {
             // A notch shape: a wide bar across the top third with rounded lower corners.
-            let in_bar = y >= 8 && y <= 20 && x >= 3 && x <= 28;
-            let corner_cut = (y > 17 && (x < 6 || x > 25))
+            let in_bar = (8..=20).contains(&y) && (3..=28).contains(&x);
+            let corner_cut = (y > 17 && !(6..=25).contains(&x))
                 && ((x as i32 - 6).pow(2) + (y as i32 - 17).pow(2) > 16)
                 && ((x as i32 - 25).pow(2) + (y as i32 - 17).pow(2) > 16);
             let on = in_bar && !corner_cut;
