@@ -77,18 +77,18 @@ rights reserved. Useful as a specification, not as a source.
 ## Tier 1 — finish what v0.1.0 started
 
 These make the existing notch good rather than merely working. All are small, and none
-need a new subsystem.
+need a new subsystem. All are now done.
 
-| | Feature | What it needs | Size |
+| Status | Feature | What it needs | Size |
 |---|---|---|---|
-| | **Album art** | GSMTC already exposes `Thumbnail` as an `IRandomAccessStreamReference`; decode with `image` and upload as an egui texture. Tints the panel from the art's dominant colour, which is most of what makes V-Notch's media view look good. | S |
-| | **Seek by clicking the progress bar** | `TryChangePlaybackPositionAsync` on the session already in `media/win.rs`. | S |
-| | **Volume** | Core Audio `IAudioEndpointVolume` for master; `IAudioSessionManager2` for the per-app mixer. Scroll over the notch to change it. | M |
-| | **Battery and Wi-Fi** | `GetSystemPowerStatus` for battery; `NetworkInformation` for the SSID and signal. Both are a line of text in the collapsed pill. | S |
-| | **Multi-monitor** | `EnumDisplayMonitors`, and follow the monitor the cursor is on, or a chosen one. Today the notch is pinned to the primary display and does not survive a DPI change without a restart. | M |
-| | **Settings and persistence** | A TOML file next to the exe; a settings window is a second egui viewport. Everything below needs somewhere to store a toggle, so this unblocks the rest. | M |
-| | **Hotkey** | `RegisterHotKey` to pin/unpin and to force the panel open. | S |
-| | **CJK text** | The panel loads Segoe UI, which has no CJK coverage, so Japanese and Chinese lyrics render as boxes. Add Yu Gothic / Microsoft YaHei as an egui fallback font. | S |
+| Done | **Album art** | GSMTC already exposes `Thumbnail` as an `IRandomAccessStreamReference`; decode with `image` and upload as an egui texture. Tints the panel from the art's dominant colour, which is most of what makes V-Notch's media view look good. | S |
+| Done | **Seek by clicking the progress bar** | `TryChangePlaybackPositionAsync` on the session already in `media/win.rs`. | S |
+| Done | **Volume** | Core Audio `IAudioEndpointVolume` for master. Scroll over the notch to change it, middle-click to mute. The per-app mixer (`IAudioSessionManager2`) is not done. | M |
+| Done | **Battery and Wi-Fi** | `GetSystemPowerStatus` for battery; `NetworkInformation` for the SSID and signal. Both are a line of text in the collapsed pill. | S |
+| Done | **Multi-monitor** | `EnumDisplayMonitors`, and follow the monitor the cursor is on, or a chosen one. Today the notch is pinned to the primary display and does not survive a DPI change without a restart. | M |
+| Done | **Settings and persistence** | JSON in `%APPDATA%\Notchify`, rather than TOML beside the exe, so an install under Program Files stays writable. The settings window is a deferred egui viewport. | M |
+| Done | **Hotkey** | `RegisterHotKey` on a thread with its own message loop, since eframe does not pass `WM_HOTKEY` on. | S |
+| Done | **CJK text** | The panel loads Segoe UI, which has no CJK coverage, so Japanese and Chinese lyrics render as boxes. Add Yu Gothic / Microsoft YaHei as an egui fallback font. | S |
 
 ## Tier 2 — the dock
 
@@ -96,7 +96,7 @@ The one headline feature the README promises and v0.1.0 does not have. It is a s
 always-on-top window reusing `platform::` wholesale, so most of the cost is in the
 shell integration rather than the drawing.
 
-| | Feature | What it needs | Size |
+| Status | Feature | What it needs | Size |
 |---|---|---|---|
 | | **Dock window** | A second eframe viewport, bottom-centred, same acrylic and region clipping. | M |
 | | **Hover magnification** | The existing `Spring` per icon, targeted off cursor distance. `anim.rs` was written for this. | S |
@@ -109,12 +109,12 @@ shell integration rather than the drawing.
 
 Ordered by value for the effort, not by how impressive they sound.
 
-| | Feature | What it needs | Size |
+| Status | Feature | What it needs | Size |
 |---|---|---|---|
 | | **Notifications in the notch** | `UserNotificationListener` with `RequestAccessAsync`. **Risk:** this API historically needs package identity, so an unpackaged exe may be refused — worth a spike before committing. Fallback is an MSIX package, which also gets you Store distribution. | L |
 | | **Quick panel** | Wi-Fi, Bluetooth, brightness, volume. Brightness is WMI `WmiMonitorBrightnessMethods` on internal panels and DDC/CI on external ones; the rest is Core Audio and `Windows.Devices.Radios`. | L |
-| | **Clipboard history** | `AddClipboardFormatListener` and `WM_CLIPBOARDUPDATE`. Cheap, genuinely useful daily, and a good fit for a panel you already look at. | M |
-| | **Pomodoro / focus timer** | Pure logic, trivially testable, no new Windows API. The best ratio on this list. | S |
+| Done | **Clipboard history** | `AddClipboardFormatListener` and `WM_CLIPBOARDUPDATE`, on a message-only window. In memory only; no disk history. | M |
+| Done | **Pomodoro / focus timer** | Pure logic, no new Windows API. The best ratio on this list, as expected. | S |
 | | **Gestures** | Swipe for tracks, scroll to switch views. Needs only the mouse events egui already delivers. | S |
 | | **Desktop widgets** | Clock, weather, notes, music as separate always-on-top windows on the desktop layer (`WS_EX_NOACTIVATE`, pinned below maximised windows). | L |
 | | **Spotlight launcher** | Enumerate Start Menu `.lnk` files, fuzzy match, plus an expression evaluator. A self-contained project that does not touch the notch. | L |
@@ -131,15 +131,26 @@ transfer. Three more worth ruling out explicitly, since both of the others ship 
 - **Offline translation.** A language model's worth of weights inside a notch.
 - **Screen capture and teleprompter.** Unrelated to a notch; better as separate tools.
 
-## Suggested order
+## Order
 
-1. **Settings persistence**, because everything after it needs a toggle.
-2. **Album art and seeking** — the biggest visible gain for the least work, and the media
-   plumbing already exists.
-3. **Battery, Wi-Fi, volume, CJK fonts** — a batch of small wins.
-4. **The dock**, since the README promises it.
-5. **Pomodoro, gestures, clipboard** — small, self-contained, high daily value.
-6. **Notifications**, after a spike on whether `UserNotificationListener` works unpackaged.
+Done, in the order it was built:
+
+1. **Settings persistence**, because everything after it needed a toggle.
+2. **Album art and seeking**, the biggest visible gain for the least work.
+3. **Battery, network, volume and CJK fonts**, a batch of small wins.
+4. **Multi-monitor and live DPI**, which the monitor preference in the config file had
+   been promising without doing.
+5. **The settings window and the global hotkey.**
+6. **The Pomodoro timer and the clipboard history.**
+
+Still to come:
+
+7. **The dock**, since the README promises it. The largest remaining piece by a wide
+   margin, and the only one that needs shell integration.
+8. **Gestures**, which are cheap now that the panel has a second view to swipe between.
+9. **Screen-region OCR.**
+10. **Notifications**, after a spike on whether `UserNotificationListener` works
+    unpackaged.
 
 ## Sources
 

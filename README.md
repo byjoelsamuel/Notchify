@@ -3,8 +3,8 @@
 A notch and dock for Windows 11, written in Rust.
 
 Most Windows laptops have no notch, and the ones that do leave the space unused. Notchify
-puts a panel there: a clock while you ignore it, and media controls, synced lyrics and
-system readouts when you reach for it.
+puts a panel there: a clock while you ignore it, and media controls, synced lyrics,
+system readouts, a focus timer and clipboard history when you reach for it.
 
 MIT licensed. Built to stay light and stay out of the way, so it favours a small idle
 footprint over breadth of configuration.
@@ -17,30 +17,52 @@ footprint over breadth of configuration.
 - Expands on hover with spring animation, collapses when the cursor leaves
 - Clock when idle; clock and date when nothing is playing
 - Media controls for any app that registers a Windows media session, including Spotify and
-  the browsers: title, artist, elapsed and total time, a progress bar, and
-  previous / play-pause / next
+  the browsers: title, artist, album art, elapsed and total time, a progress bar that seeks
+  on click, and previous / play-pause / next
+- The panel tints itself from the cover's dominant colour
 - Time-synced lyrics from [LRCLIB](https://lrclib.net), with the current line lit and its
-  neighbours dimmed
-- Pin, to hold the panel open
-- Tray menu
+  neighbours dimmed, and a CJK fallback font so non-Latin lyrics render
+- Battery, network and volume readouts; scroll over the notch to change the volume,
+  middle-click to mute
+- Pomodoro and stopwatch, with the remaining time in the collapsed pill
+- Clipboard history as a second panel view, click an entry to put it back
+- Follows the primary display or the one the cursor is on, and survives a scale change
+- Settings window, a global hotkey, a pin to hold the panel open, and a tray menu
 
 **Planned**
 
 [ROADMAP.md](ROADMAP.md) has the full list with the Windows API each feature needs. The
-next few are album art with a colour tint taken from the artwork, seeking by clicking the
-progress bar, battery and Wi-Fi readouts, and the dock.
+dock is the largest piece left, followed by gestures, screen-region OCR, and notifications
+in the notch.
 
 Out of scope: the AI assistant, finance tracking, prayer times, phone transfer, offline
 translation, and GPU-rendered glass effects. The last of those runs against the reason for
 choosing egui.
 
+## Controls
+
+| Action | Where |
+|---|---|
+| Expand the panel | Move the cursor to the top centre of the display |
+| Hold it open | The pin, the tray's **Keep open**, or the hotkey (`Alt+Space` by default) |
+| Change the volume | Scroll over the notch |
+| Mute | Middle-click over the notch |
+| Seek | Click along the progress bar |
+| Start or pause the timer | Click the ring in the panel header |
+| Skip the timer phase, or reset it when stopped | Right-click the ring |
+| Switch between media and clipboard | The icon beside the pin |
+| Put a clipboard entry back | Click it |
+
 ## Configuration
 
-Settings live in `%APPDATA%\Notchify\config.json`, written on first run. Panel size, hover
-margins, clock format, the acrylic tint and the lyric and album-art toggles are all set
-there. A missing or malformed file falls back to defaults rather than refusing to start,
-and values outside a usable range are clamped, so an edit cannot leave the panel
-unreachable.
+Settings live in `%APPDATA%\Notchify\config.json`, written on first run, and the settings
+window in the tray menu edits the same file. Panel size, hover margins, clock format,
+monitor choice, the hotkey, timer lengths, clipboard depth, the acrylic tint and the lyric
+and album-art toggles are all there. Changes made in the window apply at once.
+
+A missing or malformed file falls back to defaults rather than refusing to start, and
+values outside a usable range are clamped, so an edit cannot leave the panel unreachable.
+An unparseable hotkey disables the hotkey rather than blocking startup.
 
 ## Design decisions
 
@@ -79,14 +101,18 @@ a second.
 
 ## Building
 
-Needs a Rust toolchain. `.cargo/config.toml` targets `x86_64-pc-windows-gnu`, so on
-Windows:
+Needs a Rust toolchain. `.cargo/config.toml` pins the `x86_64-pc-windows-gnu` target,
+because releases are cross-compiled from Linux. Building on Windows with the default MSVC
+toolchain therefore means naming the target explicitly:
 
 ```
-cargo run --release
+cargo run --release --target x86_64-pc-windows-msvc
 ```
 
-It also cross-compiles from Linux, which is how releases are built:
+That needs the Visual Studio Build Tools with the Desktop development with C++ workload
+for the linker.
+
+Cross-compiling from Linux, which is how releases are built:
 
 ```
 sudo apt install gcc-mingw-w64-x86-64
