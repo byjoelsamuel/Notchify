@@ -16,9 +16,14 @@ use crate::media::{Command, MediaBridge, Snapshot, Track};
 use crate::notch::layout::Geometry;
 use crate::notch::paint;
 use crate::notch::settings::Settings;
+use crate::ocr::Selection;
 use crate::platform::{self, PxRect};
 use crate::system::{ScrollSteps, SystemBridge, SystemCommand, SystemState};
 use crate::timer::{Durations, Timer};
+
+/// Hotkey slots, in the order `Config::hotkeys` returns them.
+const HOTKEY_PANEL: usize = 0;
+const HOTKEY_CAPTURE: usize = 1;
 
 /// How far a horizontal drag must travel to count as a swipe, in logical points.
 const SWIPE_POINTS: f32 = 48.0;
@@ -39,6 +44,10 @@ pub struct NotchApp {
     hotkey: HotkeyBridge,
     clipboard: ClipboardBridge,
     dock: Dock,
+    selection: Selection,
+    /// A recognition in flight. Running it on the UI thread would hitch the overlay for
+    /// as long as the engine takes, which on a large region is a visible stutter.
+    capture: Option<std::sync::mpsc::Receiver<Option<String>>>,
 
     /// 0 collapsed, 1 fully expanded. One spring drives both axes so the panel grows as
     /// a single object rather than two independently-timed edges.
@@ -96,7 +105,7 @@ impl NotchApp {
         paint::install_fonts(&cc.egui_ctx);
         // Started before the config is moved into the struct, since the registration
         // needs the parsed combination.
-        let hotkey = HotkeyBridge::spawn(config.hotkey());
+        let hotkey = HotkeyBridge::spawn(&config.hotkeys());
         let timer = Timer::new(config.timer_mode());
         let clipboard = ClipboardBridge::spawn(config.clipboard_entries as usize);
         let dock = Dock::new(&config);
@@ -118,6 +127,8 @@ impl NotchApp {
             hotkey,
             clipboard,
             dock,
+            selection: Selection::new(),
+            capture: None,
             system_state: SystemState::default(),
             scroll: ScrollSteps::default(),
             scroll_x: ScrollSteps::with_pixels_per_step(90.0),
@@ -280,6 +291,44 @@ impl NotchApp {
         self.lyrics_for = Some(track);
     }
 
+    /// Runs the region selector while it is up, and copies what it recognises.
+    fn pump_capture(&mut self, ctx: &Context) {
+        if let Some(region) = self.selection.take_region() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            // The capture has to happen before the next frame paints, or the selector's
+            // own dimming ends up in the screenshot, so it is taken here and only the
+            // recognition is handed off.
+            let captured = crate::ocr::capture(region);
+            std::thread::Builder::new()
+                .name("notchify-ocr".into())
+                .spawn(move || {
+                    let _ = tx.send(captured.and_then(crate::ocr::recognise));
+                })
+                .ok();
+            self.capture = Some(rx);
+        }
+
+        if let Some(rx) = &self.capture {
+            match rx.try_recv() {
+                Ok(result) => {
+                    if let Some(text) = result {
+                        self.clipboard.set_text(&text);
+                        self.copied_until = Instant::now() + std::time::Duration::from_millis(1600);
+                        self.set_view(PanelView::Clipboard);
+                    }
+                    self.capture = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    // Keep the frames coming so the result is picked up promptly.
+                    ctx.request_repaint_after(std::time::Duration::from_millis(60));
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.capture = None,
+            }
+        }
+
+        self.selection.show(ctx);
+    }
+
     /// Shows the settings window while it is open, and applies anything it changed.
     fn pump_settings(&mut self, ctx: &Context) {
         if let Some(next) = self.settings.take_change() {
@@ -294,7 +343,8 @@ impl NotchApp {
     /// Adopts an edited config, redoing the Win32 work that depends on its values.
     fn apply_config(&mut self, next: Config) {
         let tint_changed = next.acrylic_tint != self.config.acrylic_tint;
-        let hotkey_changed = next.hotkey != self.config.hotkey;
+        let hotkey_changed =
+            next.hotkey != self.config.hotkey || next.capture_hotkey != self.config.capture_hotkey;
         // Only follow the stored pin when the window actually changed it. Otherwise
         // nudging a slider would un-pin a panel the user had pinned from the notch.
         if next.start_pinned != self.config.start_pinned {
@@ -308,7 +358,9 @@ impl NotchApp {
             }
         }
         if hotkey_changed {
-            self.hotkey.set(self.config.hotkey());
+            let keys = self.config.hotkeys();
+            self.hotkey.set(HOTKEY_PANEL, keys[HOTKEY_PANEL]);
+            self.hotkey.set(HOTKEY_CAPTURE, keys[HOTKEY_CAPTURE]);
         }
         self.dock.set_config(&self.config);
         // A no-op when the mode has not changed, and a full reset when it has, since a
@@ -410,9 +462,13 @@ impl eframe::App for NotchApp {
             self.last_topmost = now;
         }
 
-        if self.hotkey.pressed() {
+        if self.hotkey.pressed(HOTKEY_PANEL) {
             self.toggle_pin();
         }
+        if self.hotkey.pressed(HOTKEY_CAPTURE) {
+            self.selection.begin();
+        }
+        self.pump_capture(ctx);
         self.pump_settings(ctx);
         if self.config.show_dock {
             self.dock.show(ctx);

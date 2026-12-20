@@ -92,15 +92,16 @@ need a new subsystem. All are now done.
 
 ## Tier 2 — the dock
 
-The one headline feature the README promises and v0.1.0 does not have. It is a second
+The one headline feature the README promised and v0.1.0 did not have. It is a second
 always-on-top window reusing `platform::` wholesale, so most of the cost is in the
-shell integration rather than the drawing.
+shell integration rather than the drawing. The window, the magnification and the
+application list are done; pinning, previews and taskbar hiding are not.
 
 | Status | Feature | What it needs | Size |
 |---|---|---|---|
-| | **Dock window** | A second eframe viewport, bottom-centred, same acrylic and region clipping. | M |
-| | **Hover magnification** | The existing `Spring` per icon, targeted off cursor distance. `anim.rs` was written for this. | S |
-| | **Running apps and icons** | `EnumWindows` filtered to real top-level windows, `GetWindowThreadProcessId` to group by process, `SHGetFileInfo` for the icon. | M |
+| Done | **Dock window** | A second eframe viewport, bottom-centred, same acrylic and region clipping. | M |
+| Done | **Hover magnification** | The existing `Spring` per icon, targeted off cursor distance. `anim.rs` was written for this. | S |
+| Done | **Running apps and icons** | `EnumWindows` filtered to real top-level windows, `GetWindowThreadProcessId` to group by process, `SHGetFileInfo` for the icon. | M |
 | | **Window previews** | DWM thumbnails (`DwmRegisterThumbnail`) — the compositor renders the live preview, so there is no capture loop to pay for. | M |
 | | **Pin and reorder** | Needs settings persistence from Tier 1. | S |
 | | **Hide the Windows taskbar** | `SHAppBarMessage` with `ABS_AUTOHIDE`, restored on exit. Register as an appbar so maximised windows do not cover the dock. | M |
@@ -115,11 +116,11 @@ Ordered by value for the effort, not by how impressive they sound.
 | | **Quick panel** | Wi-Fi, Bluetooth, brightness, volume. Brightness is WMI `WmiMonitorBrightnessMethods` on internal panels and DDC/CI on external ones; the rest is Core Audio and `Windows.Devices.Radios`. | L |
 | Done | **Clipboard history** | `AddClipboardFormatListener` and `WM_CLIPBOARDUPDATE`, on a message-only window. In memory only; no disk history. | M |
 | Done | **Pomodoro / focus timer** | Pure logic, no new Windows API. The best ratio on this list, as expected. | S |
-| | **Gestures** | Swipe for tracks, scroll to switch views. Needs only the mouse events egui already delivers. | S |
+| Done | **Gestures** | Swipe for tracks, scroll to switch views. Needs only the mouse events egui already delivers. | S |
 | | **Desktop widgets** | Clock, weather, notes, music as separate always-on-top windows on the desktop layer (`WS_EX_NOACTIVATE`, pinned below maximised windows). | L |
 | | **Spotlight launcher** | Enumerate Start Menu `.lnk` files, fuzzy match, plus an expression evaluator. A self-contained project that does not touch the notch. | L |
 | | **File shelf** | Drag files onto the notch and back out. Needs OLE `IDropTarget` and `DoDragDrop`, which is the most awkward COM work on this list from Rust. | L |
-| | **Screen-region OCR** | `Windows.Media.Ocr` is built into Windows, so there is no model to ship: capture a region with `BitBlt`, hand it to `OcrEngine`, copy the text out. Nusa gates this behind Pro; it is a couple of hundred lines here. | M |
+| Done | **Screen-region OCR** | `Windows.Media.Ocr` is built into Windows, so there is no model to ship: capture a region with `BitBlt`, hand it to `OcrEngine`, copy the text out. Nusa gates this behind Pro; it is a couple of hundred lines here. | M |
 
 ## Tier 4 — deliberately not
 
@@ -143,14 +144,20 @@ Done, in the order it was built:
 5. **The settings window and the global hotkey.**
 6. **The Pomodoro timer and the clipboard history.**
 
+7. **Gestures**, cheap once the panel had a second view to swipe between.
+8. **The dock**, in its first form: the window, the magnifying layout, the application
+   list and click to focus.
+9. **Screen-region OCR**, which turned out to be a BitBlt and one WinRT call.
+
 Still to come:
 
-7. **The dock**, since the README promises it. The largest remaining piece by a wide
-   margin, and the only one that needs shell integration.
-8. **Gestures**, which are cheap now that the panel has a second view to swipe between.
-9. **Screen-region OCR.**
-10. **Notifications**, after a spike on whether `UserNotificationListener` works
+10. **Finishing the dock**: pinned and reordered applications, live window previews via
+    `DwmRegisterThumbnail`, and hiding the Windows taskbar with `SHAppBarMessage`. The
+    dock also always uses the primary display, regardless of the monitor preference.
+11. **Notifications**, after a spike on whether `UserNotificationListener` works
     unpackaged.
+12. **The quick panel**, the per-application audio mixer, and desktop widgets, in
+    whatever order they turn out to matter.
 
 ## Sources
 

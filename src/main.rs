@@ -14,6 +14,7 @@ mod system;
 mod timer;
 
 mod notch;
+mod ocr;
 #[cfg(windows)]
 mod tray;
 

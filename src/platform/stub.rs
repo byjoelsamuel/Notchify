@@ -47,3 +47,7 @@ pub fn find_own_window(_title: &str) -> Option<isize> {
 pub fn primary_work_area() -> PxRect {
     primary_screen()
 }
+
+pub fn virtual_screen() -> PxRect {
+    primary_screen()
+}

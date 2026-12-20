@@ -40,6 +40,8 @@ pub struct Config {
     /// file stays readable and a bad entry degrades to "no hotkey" rather than a
     /// refusal to load.
     pub hotkey: String,
+    /// Combination that starts a screen-region text capture, or empty for none.
+    pub capture_hotkey: String,
 
     // Panel content
     pub show_lyrics: bool,
@@ -91,6 +93,9 @@ impl Default for Config {
             show_seconds: false,
             monitor: MonitorChoice::Primary,
             hotkey: "Alt+Space".into(),
+            // Deliberately obscure: a global hotkey takes the combination away from
+            // every application, and Ctrl+Shift+T reopens a closed tab in every browser.
+            capture_hotkey: "Ctrl+Alt+O".into(),
             show_lyrics: true,
             show_album_art: true,
             tint_from_art: true,
@@ -193,9 +198,9 @@ impl Config {
         }
     }
 
-    /// The parsed hotkey, or None when it is unset or unparseable.
-    pub fn hotkey(&self) -> Option<crate::hotkey::Hotkey> {
-        crate::hotkey::parse(&self.hotkey)
+    /// The parsed hotkeys, in the order the bridge registers them.
+    pub fn hotkeys(&self) -> [Option<crate::hotkey::Hotkey>; 2] {
+        [crate::hotkey::parse(&self.hotkey), crate::hotkey::parse(&self.capture_hotkey)]
     }
 
     pub fn collapsed(&self) -> (f32, f32) {
@@ -304,17 +309,22 @@ mod tests {
     }
 
     #[test]
-    fn the_default_hotkey_parses() {
-        assert!(Config::default().hotkey().is_some());
+    fn the_default_hotkeys_parse() {
+        let keys = Config::default().hotkeys();
+        assert!(keys[0].is_some(), "hold the panel open");
+        assert!(keys[1].is_some(), "capture text");
+        assert_ne!(keys[0], keys[1], "two actions cannot share one combination");
     }
 
     #[test]
     fn a_bad_hotkey_degrades_to_none_rather_than_failing_to_load() {
         let mut c = Config::default();
         c.hotkey = "Ctrl+NotAKey".into();
-        assert_eq!(c.hotkey(), None);
+        assert_eq!(c.hotkeys()[0], None);
         c.hotkey = String::new();
-        assert_eq!(c.hotkey(), None);
+        assert_eq!(c.hotkeys()[0], None);
+        // The other slot is unaffected by a bad entry in the first.
+        assert!(c.hotkeys()[1].is_some());
     }
 
     #[test]

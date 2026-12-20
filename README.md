@@ -27,6 +27,8 @@ footprint over breadth of configuration.
 - Pomodoro and stopwatch, with the remaining time in the collapsed pill
 - Clipboard history as a second panel view, click an entry to put it back
 - Follows the primary display or the one the cursor is on, and survives a scale change
+- Screen-region text capture: drag a rectangle, and the text in it goes on the clipboard,
+  using the OCR engine Windows already ships
 - A magnifying dock at the bottom of the primary display, showing running applications
   grouped by process, revealed by moving the cursor to the bottom edge
 - Settings window, a global hotkey, a pin to hold the panel open, and a tray menu
@@ -35,7 +37,7 @@ footprint over breadth of configuration.
 
 [ROADMAP.md](ROADMAP.md) has the full list with the Windows API each feature needs. The
 dock does not yet pin applications, hide the Windows taskbar or show live window previews.
-After those, screen-region OCR and notifications in the notch.
+After those, notifications in the notch.
 
 Out of scope: the AI assistant, finance tracking, prayer times, phone transfer, offline
 translation, and GPU-rendered glass effects. The last of those runs against the reason for
@@ -57,12 +59,13 @@ choosing egui.
 | Put a clipboard entry back | Click it |
 | Show the dock | Move the cursor to the bottom edge of the screen |
 | Focus an application | Click its dock icon |
+| Capture text from the screen | `Ctrl+Alt+O` by default, then drag a rectangle; Escape cancels |
 
 ## Configuration
 
 Settings live in `%APPDATA%\Notchify\config.json`, written on first run, and the settings
 window in the tray menu edits the same file. Panel size, hover margins, clock format,
-monitor choice, the hotkey, timer lengths, clipboard depth, the acrylic tint and the lyric
+monitor choice, both hotkeys, timer lengths, clipboard depth, the acrylic tint and the lyric
 and album-art toggles are all there. Changes made in the window apply at once.
 
 A missing or malformed file falls back to defaults rather than refusing to start, and

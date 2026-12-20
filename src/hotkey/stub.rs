@@ -5,13 +5,13 @@ use super::Hotkey;
 pub struct HotkeyBridge;
 
 impl HotkeyBridge {
-    pub fn spawn(_hotkey: Option<Hotkey>) -> Self {
+    pub fn spawn(_bindings: &[Option<Hotkey>]) -> Self {
         Self
     }
 
-    pub fn set(&self, _hotkey: Option<Hotkey>) {}
+    pub fn set(&self, _slot: usize, _hotkey: Option<Hotkey>) {}
 
-    pub fn pressed(&self) -> bool {
+    pub fn pressed(&self, _slot: usize) -> bool {
         false
     }
 }

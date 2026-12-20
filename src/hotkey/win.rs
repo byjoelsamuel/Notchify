@@ -18,50 +18,52 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::{Hotkey, MOD_NOREPEAT};
 
-/// The hotkey's id. Ids are per-thread and this thread registers exactly one.
-const HOTKEY_ID: i32 = 1;
-
 pub struct HotkeyBridge {
-    presses: Arc<AtomicUsize>,
+    presses: Arc<Vec<AtomicUsize>>,
     /// The worker's thread id, 0 until it has started. Needed to wake the message loop,
     /// which is otherwise blocked in `GetMessageW` and would not see a channel send.
     thread_id: Arc<AtomicU32>,
-    changes: Sender<Option<Hotkey>>,
+    changes: Sender<(usize, Option<Hotkey>)>,
 }
 
 impl HotkeyBridge {
-    /// Starts the worker. A `None` hotkey means none is registered, which is what the
-    /// config's "off" state becomes.
-    pub fn spawn(hotkey: Option<Hotkey>) -> Self {
-        let presses = Arc::new(AtomicUsize::new(0));
+    /// Starts the worker with one slot per binding. A `None` binding means nothing is
+    /// registered for it, which is what the config's "off" state becomes.
+    ///
+    /// All of them share one thread: `RegisterHotKey` ids are per-thread, so the slot
+    /// index is the id and one message loop serves the lot.
+    pub fn spawn(bindings: &[Option<Hotkey>]) -> Self {
+        let presses: Arc<Vec<AtomicUsize>> =
+            Arc::new(bindings.iter().map(|_| AtomicUsize::new(0)).collect());
         let thread_id = Arc::new(AtomicU32::new(0));
         let (tx, rx) = mpsc::channel();
 
+        let initial: Vec<Option<Hotkey>> = bindings.to_vec();
         let worker_presses = Arc::clone(&presses);
         let worker_thread_id = Arc::clone(&thread_id);
         std::thread::Builder::new()
             .name("notchify-hotkey".into())
-            .spawn(move || run(hotkey, worker_presses, worker_thread_id, rx))
+            .spawn(move || run(initial, worker_presses, worker_thread_id, rx))
             .ok();
 
         Self { presses, thread_id, changes: tx }
     }
 
-    /// Replaces the registered combination.
-    pub fn set(&self, hotkey: Option<Hotkey>) {
-        if self.changes.send(hotkey).is_err() {
+    /// Replaces the combination in one slot.
+    pub fn set(&self, slot: usize, hotkey: Option<Hotkey>) {
+        if self.changes.send((slot, hotkey)).is_err() {
             return;
         }
         self.wake();
     }
 
-    /// Whether the hotkey has been pressed since the last call.
+    /// Whether a slot's hotkey has been pressed since the last call.
     ///
-    /// Collapses several presses into one: the panel is a toggle, and a burst of presses
-    /// arriving between two frames should not leave it in whichever state an even or odd
-    /// count happens to imply.
-    pub fn pressed(&self) -> bool {
-        self.presses.swap(0, Ordering::AcqRel) > 0
+    /// Collapses several presses into one: these drive toggles and one-shot actions, and
+    /// a burst arriving between two frames should not fire repeatedly or leave a toggle
+    /// in whichever state an even or odd count happens to imply.
+    pub fn pressed(&self, slot: usize) -> bool {
+        self.presses.get(slot).is_some_and(|p| p.swap(0, Ordering::AcqRel) > 0)
     }
 
     /// Nudges the worker out of `GetMessageW` so it looks at its channel.
@@ -81,21 +83,25 @@ impl Drop for HotkeyBridge {
         // Ask the worker to unregister and exit. A hotkey left registered by a process
         // that has gone is released by Windows anyway, but not before the user has tried
         // the combination once and had nothing happen.
-        self.set(None);
+        for slot in 0..self.presses.len() {
+            self.set(slot, None);
+        }
     }
 }
 
 fn run(
-    initial: Option<Hotkey>,
-    presses: Arc<AtomicUsize>,
+    initial: Vec<Option<Hotkey>>,
+    presses: Arc<Vec<AtomicUsize>>,
     thread_id: Arc<AtomicU32>,
-    changes: mpsc::Receiver<Option<Hotkey>>,
+    changes: mpsc::Receiver<(usize, Option<Hotkey>)>,
 ) {
     unsafe {
         thread_id.store(windows::Win32::System::Threading::GetCurrentThreadId(), Ordering::Release);
     }
 
-    let mut registered = register(initial);
+    // Slot index plus one, so that id 0 is never used.
+    let mut registered: Vec<bool> =
+        initial.iter().enumerate().map(|(i, h)| register(i as i32 + 1, *h)).collect();
 
     loop {
         let mut msg = MSG::default();
@@ -107,16 +113,26 @@ fn run(
         }
 
         if msg.message == WM_HOTKEY {
-            presses.fetch_add(1, Ordering::AcqRel);
+            // wParam carries the id the registration was made with.
+            let slot = msg.wParam.0.wrapping_sub(1);
+            if let Some(counter) = presses.get(slot) {
+                counter.fetch_add(1, Ordering::AcqRel);
+            }
         }
 
         // Any message is a chance to look at the channel; `wake` sends WM_APP purely to
         // cause one.
-        let mut latest = None;
+        // Only the last change per slot matters; earlier ones in the same burst are
+        // already stale.
+        let mut latest: Vec<Option<Option<Hotkey>>> = vec![None; registered.len()];
         let mut disconnected = false;
         loop {
             match changes.try_recv() {
-                Ok(next) => latest = Some(next),
+                Ok((slot, next)) => {
+                    if let Some(entry) = latest.get_mut(slot) {
+                        *entry = Some(next);
+                    }
+                }
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     disconnected = true;
@@ -124,22 +140,26 @@ fn run(
                 }
             }
         }
-        if let Some(next) = latest {
-            if registered {
+        for (slot, change) in latest.into_iter().enumerate() {
+            let Some(next) = change else { continue };
+            let id = slot as i32 + 1;
+            if registered[slot] {
                 unsafe {
-                    let _ = UnregisterHotKey(None, HOTKEY_ID);
+                    let _ = UnregisterHotKey(None, id);
                 }
             }
-            registered = register(next);
+            registered[slot] = register(id, next);
         }
         if disconnected {
             break;
         }
     }
 
-    if registered {
-        unsafe {
-            let _ = UnregisterHotKey(None, HOTKEY_ID);
+    for (slot, was_registered) in registered.into_iter().enumerate() {
+        if was_registered {
+            unsafe {
+                let _ = UnregisterHotKey(None, slot as i32 + 1);
+            }
         }
     }
 }
@@ -148,10 +168,9 @@ fn run(
 ///
 /// Failure is normal rather than exceptional: another application may already hold the
 /// combination, and there is nothing to do about it but carry on without one.
-fn register(hotkey: Option<Hotkey>) -> bool {
+fn register(id: i32, hotkey: Option<Hotkey>) -> bool {
     let Some(hotkey) = hotkey else { return false };
     unsafe {
-        RegisterHotKey(None, HOTKEY_ID, HOT_KEY_MODIFIERS(hotkey.mods | MOD_NOREPEAT), hotkey.vk)
-            .is_ok()
+        RegisterHotKey(None, id, HOT_KEY_MODIFIERS(hotkey.mods | MOD_NOREPEAT), hotkey.vk).is_ok()
     }
 }
