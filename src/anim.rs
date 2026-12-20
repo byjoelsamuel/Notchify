@@ -42,6 +42,7 @@ impl Spring {
 
     /// Jump straight there, no motion. For first paint and for track changes, where
     /// animating from the old value would read as a glitch rather than a transition.
+    #[allow(dead_code)] // Used by track-change handling once album art lands.
     pub fn snap(&mut self, to: f32) {
         self.value = to;
         self.target = to;

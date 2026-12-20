@@ -6,8 +6,40 @@ description = "A notch and dock for Windows 11"
 license = "MIT"
 repository = "https://github.com/byjoelsamuel/Notchify"
 
+# Portable dependencies. Keeping these free of the GUI stack is what lets `cargo test
+# --target x86_64-unknown-linux-gnu` run the anim and lyrics suites in CI.
 [dependencies]
 serde_json = "1.0.157"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# rustls rather than native-tls: no OpenSSL to cross-compile, and the webpki roots are
+# bundled so there is no dependency on the Windows certificate store.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# egui itself is backend-agnostic, so it stays portable: that keeps the notch geometry
+# and text helpers inside the Linux test run, which is where the scaling maths is
+# easiest to get wrong and impossible to eyeball.
+egui = "0.38"
+
+# The GUI stack is Windows-only. eframe's default features drag in the x11 and wayland
+# backends, which are dead weight here.
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow"] }
+raw-window-handle = "0.6"
+tray-icon = "0.28"
+windows = { version = "0.101", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_HiDpi",
+  "Win32_System_Com",
+  "Win32_System_LibraryLoader",
+  "Win32_System_SystemInformation",
+  "Media_Control",
+  "Foundation",
+  "Foundation_Collections",
+  "Storage_Streams",
+] }
 
 [profile.release]
 # A personal always-on overlay: size and idle footprint matter more than build time.

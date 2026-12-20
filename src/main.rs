@@ -1,10 +1,59 @@
-// Modules land one at a time as the app is built; until the UI consumes them the
-// re-exports read as unused.
-#![allow(dead_code, unused_imports)]
+// A release build must not open a console window behind the overlay. Debug builds keep
+// one, because a panic in an invisible always-on-top window is otherwise silent.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod anim;
 mod lyrics;
+mod media;
+mod platform;
 
+mod notch;
+#[cfg(windows)]
+mod tray;
+
+#[cfg(windows)]
+fn main() -> eframe::Result<()> {
+    use egui::ViewportBuilder;
+    use notch::{EXPANDED};
+
+    // The window must be positioned before it is shown, or it appears centred and jumps
+    // to the top edge on the first frame. Monitor size comes straight from Win32 since
+    // there is no window yet to ask about.
+    let screen = platform::primary_screen();
+    let scale = platform::system_scale();
+    let logical_w = screen.w as f32 / scale;
+    let x = ((logical_w - EXPANDED.0) * 0.5).max(0.0);
+
+    let viewport = ViewportBuilder::default()
+        .with_title("Notchify")
+        .with_inner_size([EXPANDED.0, EXPANDED.1])
+        .with_min_inner_size([EXPANDED.0, EXPANDED.1])
+        .with_position([x, 0.0])
+        .with_decorations(false)
+        .with_transparent(true)
+        .with_resizable(false)
+        .with_always_on_top()
+        // No taskbar button: the notch is reached by looking at it, and it is closed
+        // from the tray.
+        .with_taskbar(false);
+
+    let options = eframe::NativeOptions {
+        viewport,
+        // The overlay is composited over the desktop, so it must not paint a background
+        // of its own anywhere the panel does not cover.
+        ..Default::default()
+    };
+
+    eframe::run_native(
+        "Notchify",
+        options,
+        Box::new(|cc| Ok(Box::new(notch::NotchApp::new(cc)))),
+    )
+}
+
+#[cfg(not(windows))]
 fn main() {
-    println!("notchify {}", env!("CARGO_PKG_VERSION"));
+    // Notchify is a Windows overlay; this build exists so the portable modules can be
+    // compiled and tested on a Linux CI host.
+    eprintln!("notchify {} is Windows-only", env!("CARGO_PKG_VERSION"));
 }

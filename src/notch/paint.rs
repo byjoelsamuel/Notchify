@@ -1,0 +1,366 @@
+//! Drawing the notch. Everything is painted directly rather than built from egui
+//! widgets: the panel is a handful of shapes and labels with no layout to speak of, and
+//! a painter keeps full control of where each pixel lands.
+
+use egui::{
+    Align2, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId,
+    Rect, Response, Sense, Stroke, Ui, Vec2,
+};
+
+use super::icons;
+use super::text::{ellipsize, mmss};
+use super::layout::Geometry;
+use super::app::{Action, NotchApp};
+use crate::lyrics::lrclib::LyricsState;
+use crate::lyrics::parse::index_at;
+use crate::media::Command;
+
+const TEXT: Color32 = Color32::from_rgb(0xF2, 0xF2, 0xF5);
+const TEXT_DIM: Color32 = Color32::from_rgb(0x9A, 0x9A, 0xA4);
+const TEXT_FAINT: Color32 = Color32::from_rgb(0x66, 0x66, 0x70);
+const ACCENT: Color32 = Color32::from_rgb(0x7A, 0xA2, 0xF7);
+
+/// Loads Segoe UI when it is there, so the panel matches the rest of the desktop.
+/// egui's bundled font is perfectly readable but visibly not a Windows font.
+pub fn install_fonts(ctx: &Context) {
+    const CANDIDATES: [&str; 2] =
+        ["C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\SegoeUI.ttf"];
+
+    for path in CANDIDATES {
+        let Ok(bytes) = std::fs::read(path) else { continue };
+        let mut fonts = FontDefinitions::default();
+        fonts.font_data.insert("segoe".into(), FontData::from_owned(bytes).into());
+        // Inserted ahead of the default, which stays as the fallback so any glyph Segoe
+        // UI lacks still renders.
+        fonts
+            .families
+            .entry(FontFamily::Proportional)
+            .or_default()
+            .insert(0, "segoe".into());
+        ctx.set_fonts(fonts);
+        return;
+    }
+}
+
+/// Paints the whole panel and returns any media command the user asked for.
+///
+/// eframe hands the app a root `Ui` with no background or margin, which is exactly what
+/// a transparent overlay wants — so there is no panel wrapper here.
+pub fn draw(ui: &mut Ui, geo: &Geometry, app: &mut NotchApp) -> Action {
+    let openness = app.openness();
+    let panel = geo.panel_rect(openness);
+    let corner = geo.corner(openness);
+
+    {
+        let painter = ui.painter_at(panel);
+        // A faint fill and hairline over the acrylic. When acrylic is unavailable this
+        // is all there is, so it carries far more alpha in that case to keep text
+        // legible against whatever happens to be behind the window.
+        let fill = if app.acrylic_ok() {
+            Color32::from_rgba_unmultiplied(12, 12, 16, 90)
+        } else {
+            Color32::from_rgba_unmultiplied(12, 12, 16, 235)
+        };
+        painter.rect_filled(panel, CornerRadius::same(corner as u8), fill);
+        painter.rect_stroke(
+            panel,
+            CornerRadius::same(corner as u8),
+            Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 18)),
+            egui::StrokeKind::Inside,
+        );
+    }
+
+    // Cross-fade: the collapsed pill fades out over the first part of the animation and
+    // the expanded body fades in over the last, so neither is ever drawn at a size it
+    // was not designed for.
+    let collapsed_alpha = (1.0 - openness * 2.2).clamp(0.0, 1.0);
+    let expanded_alpha = ((openness - 0.45) / 0.55).clamp(0.0, 1.0);
+
+    if collapsed_alpha > 0.01 {
+        draw_collapsed(ui, panel, collapsed_alpha, app);
+    }
+    if expanded_alpha > 0.01 {
+        return draw_expanded(ui, panel, expanded_alpha, app);
+    }
+    None
+}
+
+fn fade(c: Color32, a: f32) -> Color32 {
+    Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), (c.a() as f32 * a) as u8)
+}
+
+fn clock_text() -> String {
+    chrono::Local::now().format("%H:%M").to_string()
+}
+
+fn date_text() -> String {
+    chrono::Local::now().format("%a %e %B").to_string()
+}
+
+// ---------------------------------------------------------------------------
+// Collapsed
+// ---------------------------------------------------------------------------
+
+fn draw_collapsed(ui: &Ui, panel: Rect, alpha: f32, app: &NotchApp) {
+    let painter = ui.painter_at(panel);
+    let playing = app.snapshot().playing;
+
+    // Centred clock, with a small accent dot to the left when something is playing —
+    // enough to say "there is media here" without being a second thing to read.
+    painter.text(
+        panel.center(),
+        Align2::CENTER_CENTER,
+        clock_text(),
+        FontId::proportional(14.0),
+        fade(TEXT, alpha),
+    );
+
+    if playing {
+        let dot = panel.center() - Vec2::new(34.0, 0.0);
+        painter.circle_filled(dot, 3.0, fade(ACCENT, alpha));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Expanded
+// ---------------------------------------------------------------------------
+
+fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Action {
+    let pad = 18.0;
+    let inner = Rect::from_min_max(
+        panel.min + Vec2::new(pad, pad * 0.75),
+        panel.max - Vec2::new(pad, pad * 0.75),
+    );
+
+    let has_media = app.snapshot().track.is_some();
+    let mut action: Action = None;
+
+    // Pin, top right. Always available, so the panel can be held open while reading
+    // lyrics without keeping the cursor inside it.
+    let pin_rect = Rect::from_min_size(
+        Vec2::new(inner.max.x - 20.0, inner.min.y - 2.0).to_pos2(),
+        Vec2::splat(20.0),
+    );
+    let pin_resp = ui.interact(pin_rect, ui.scope_id().with("pin"), Sense::click());
+    icons::pin(
+        &ui.painter_at(panel),
+        pin_rect,
+        fade(if app.pinned() { ACCENT } else { TEXT_FAINT }, alpha),
+        app.pinned(),
+    );
+    if pin_resp.clicked() {
+        app.toggle_pin();
+    }
+
+    if !has_media {
+        draw_clock_face(ui, inner, alpha);
+        return action;
+    }
+
+    let painter = ui.painter_at(panel);
+    let snap = app.snapshot().clone();
+    let track = snap.track.clone().unwrap_or_default();
+
+    // Title and artist.
+    painter.text(
+        inner.min + Vec2::new(0.0, 0.0),
+        Align2::LEFT_TOP,
+        ellipsize(&track.title, 42),
+        FontId::proportional(15.0),
+        fade(TEXT, alpha),
+    );
+    painter.text(
+        inner.min + Vec2::new(0.0, 20.0),
+        Align2::LEFT_TOP,
+        ellipsize(&track.artist, 48),
+        FontId::proportional(12.0),
+        fade(TEXT_DIM, alpha),
+    );
+
+    // Lyrics in the middle.
+    let lyric_rect = Rect::from_min_max(
+        inner.min + Vec2::new(0.0, 44.0),
+        Vec2::new(inner.max.x, inner.max.y - 44.0).to_pos2(),
+    );
+    draw_lyrics(ui, panel, lyric_rect, alpha, app, snap.position_now_ms());
+
+    // Progress and controls along the bottom.
+    let bar_y = inner.max.y - 30.0;
+    draw_progress(ui, panel, inner, bar_y, alpha, &snap);
+
+    let controls_y = inner.max.y - 12.0;
+    if let Some(cmd) = draw_controls(ui, panel, inner, controls_y, alpha, &snap) {
+        action = Some(cmd);
+    }
+
+    action
+}
+
+fn draw_clock_face(ui: &Ui, inner: Rect, alpha: f32) {
+    let painter = ui.painter_at(inner);
+    painter.text(
+        inner.center() - Vec2::new(0.0, 12.0),
+        Align2::CENTER_CENTER,
+        clock_text(),
+        FontId::proportional(44.0),
+        fade(TEXT, alpha),
+    );
+    painter.text(
+        inner.center() + Vec2::new(0.0, 22.0),
+        Align2::CENTER_CENTER,
+        date_text().trim().to_string(),
+        FontId::proportional(13.0),
+        fade(TEXT_DIM, alpha),
+    );
+}
+
+fn draw_lyrics(
+    ui: &Ui,
+    clip: Rect,
+    rect: Rect,
+    alpha: f32,
+    app: &NotchApp,
+    position_ms: u64,
+) {
+    let painter = ui.painter_at(clip);
+    let centre = rect.center();
+
+    let message = |text: &str, c: Color32| {
+        painter.text(
+            centre,
+            Align2::CENTER_CENTER,
+            text.to_string(),
+            FontId::proportional(13.0),
+            fade(c, alpha),
+        );
+    };
+
+    match app.lyrics_state() {
+        LyricsState::Loading => message("Looking for lyrics…", TEXT_FAINT),
+        LyricsState::Failed => message("Couldn't reach LRCLIB", TEXT_FAINT),
+        LyricsState::None => message("No synced lyrics", TEXT_FAINT),
+        LyricsState::Ready(lines) => {
+            let i = index_at(lines, position_ms);
+            // Three lines: the one playing, lit, with its neighbours dimmed. More than
+            // that and the panel reads as a wall of text at a glance.
+            let line_h = 22.0;
+            for (offset, dim) in [(-1i32, TEXT_FAINT), (0, TEXT), (1, TEXT_DIM)] {
+                let idx = i as i32 + offset;
+                if idx < 0 || idx as usize >= lines.len() {
+                    continue;
+                }
+                let size = if offset == 0 { 15.0 } else { 12.5 };
+                painter.text(
+                    centre + Vec2::new(0.0, offset as f32 * line_h),
+                    Align2::CENTER_CENTER,
+                    ellipsize(&lines[idx as usize].text, 52),
+                    FontId::proportional(size),
+                    fade(dim, alpha),
+                );
+            }
+        }
+    }
+}
+
+fn draw_progress(
+    ui: &Ui,
+    clip: Rect,
+    inner: Rect,
+    y: f32,
+    alpha: f32,
+    snap: &crate::media::Snapshot,
+) {
+    let painter = ui.painter_at(clip);
+    let duration = snap.track.as_ref().map(|t| t.duration_secs).unwrap_or(0);
+    let frac = if duration > 0 {
+        (snap.position_now_ms() as f32 / (duration as f32 * 1000.0)).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+
+    let track_rect = Rect::from_min_size(
+        Vec2::new(inner.min.x, y).to_pos2(),
+        Vec2::new(inner.width(), 3.0),
+    );
+    painter.rect_filled(
+        track_rect,
+        CornerRadius::same(2),
+        fade(Color32::from_rgba_unmultiplied(255, 255, 255, 36), alpha),
+    );
+    if frac > 0.0 {
+        let filled =
+            Rect::from_min_size(track_rect.min, Vec2::new(track_rect.width() * frac, 3.0));
+        painter.rect_filled(filled, CornerRadius::same(2), fade(ACCENT, alpha));
+    }
+
+    // Elapsed and total, under the ends of the bar.
+    painter.text(
+        Vec2::new(inner.min.x, y + 6.0).to_pos2(),
+        Align2::LEFT_TOP,
+        mmss(snap.position_now_ms() / 1000),
+        FontId::proportional(10.0),
+        fade(TEXT_FAINT, alpha),
+    );
+    if duration > 0 {
+        painter.text(
+            Vec2::new(inner.max.x, y + 6.0).to_pos2(),
+            Align2::RIGHT_TOP,
+            mmss(duration),
+            FontId::proportional(10.0),
+            fade(TEXT_FAINT, alpha),
+        );
+    }
+}
+
+fn draw_controls(
+    ui: &mut Ui,
+    clip: Rect,
+    inner: Rect,
+    y: f32,
+    alpha: f32,
+    snap: &crate::media::Snapshot,
+) -> Option<Command> {
+    let size = Vec2::splat(26.0);
+    let gap = 12.0;
+    let centre_x = inner.center().x;
+
+    let slots = [
+        (centre_x - size.x - gap, Command::Previous, snap.can_prev),
+        (centre_x, Command::TogglePlayPause, true),
+        (centre_x + size.x + gap, Command::Next, snap.can_next),
+    ];
+
+    let mut clicked = None;
+    for (x, cmd, enabled) in slots {
+        let rect = Rect::from_center_size(Vec2::new(x, y).to_pos2(), size);
+        let resp: Response =
+            ui.interact(rect, ui.scope_id().with(("ctl", x as i32)), Sense::click());
+
+        let base = if !enabled {
+            TEXT_FAINT
+        } else if resp.hovered() {
+            ACCENT
+        } else {
+            TEXT
+        };
+        let color = fade(base, alpha);
+        let painter = ui.painter_at(clip);
+
+        match cmd {
+            Command::Previous => icons::previous(&painter, rect, color),
+            Command::Next => icons::next(&painter, rect, color),
+            Command::TogglePlayPause => {
+                if snap.playing {
+                    icons::pause(&painter, rect, color)
+                } else {
+                    icons::play(&painter, rect, color)
+                }
+            }
+        }
+
+        if enabled && resp.clicked() {
+            clicked = Some(cmd);
+        }
+    }
+    clicked
+}

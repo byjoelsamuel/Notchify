@@ -1,5 +1,7 @@
-# The GNU target, because Visual Studio here has no C++ workload and so no MSVC linker.
-# Switch to stable-x86_64-pc-windows-msvc once the ~3 GB C++ build tools are installed;
-# it is the better-supported target for the Win32 work this app does.
+# Plain stable: the target triple used to live in this channel name, which made every
+# cargo command fail on a non-Windows machine ("target triple in channel name"). The
+# Windows target belongs in .cargo/config.toml instead, so the pure modules (anim,
+# lyrics) still build and test on Linux and in CI.
 [toolchain]
-channel = "stable-x86_64-pc-windows-gnu"
+channel = "stable"
+targets = ["x86_64-pc-windows-gnu"]
