@@ -81,6 +81,13 @@ impl Default for Config {
 
 /// Bounds for the geometry fields. A panel wider than any monitor, or one pixel tall,
 /// is unreachable with a cursor and leaves no way back except editing the file blind.
+/// Geometry bounds, exported so a settings UI can offer the same range the loader
+/// enforces rather than a second opinion about what is sensible.
+pub const COLLAPSED_W: (f32, f32) = (MIN_COLLAPSED.0, MAX_COLLAPSED.0);
+pub const COLLAPSED_H: (f32, f32) = (MIN_COLLAPSED.1, MAX_COLLAPSED.1);
+pub const EXPANDED_W: (f32, f32) = (MIN_EXPANDED.0, MAX_EXPANDED.0);
+pub const EXPANDED_H: (f32, f32) = (MIN_EXPANDED.1, MAX_EXPANDED.1);
+
 const MIN_COLLAPSED: (f32, f32) = (80.0, 16.0);
 const MAX_COLLAPSED: (f32, f32) = (600.0, 80.0);
 const MIN_EXPANDED: (f32, f32) = (240.0, 80.0);
@@ -198,9 +205,54 @@ pub fn config_path() -> Option<PathBuf> {
     config_dir().map(|dir| dir.join("config.json"))
 }
 
+/// Splits the stored tint into the byte order a colour picker wants.
+///
+/// The tint is stored as 0xAARRGGBB, which is how it reads in a config file and how
+/// Windows documents colour elsewhere, but the acrylic call wants ABGR and egui wants
+/// separate channels. Both conversions live here because getting the order wrong is
+/// invisible until a blue tint comes out orange.
+pub fn tint_to_rgba(tint: u32) -> [u8; 4] {
+    [
+        ((tint >> 16) & 0xFF) as u8,
+        ((tint >> 8) & 0xFF) as u8,
+        (tint & 0xFF) as u8,
+        ((tint >> 24) & 0xFF) as u8,
+    ]
+}
+
+/// The inverse of [`tint_to_rgba`].
+pub fn tint_from_rgba(rgba: [u8; 4]) -> u32 {
+    (u32::from(rgba[3]) << 24)
+        | (u32::from(rgba[0]) << 16)
+        | (u32::from(rgba[1]) << 8)
+        | u32::from(rgba[2])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tint_round_trips_through_rgba() {
+        // The default: a dark, mostly transparent charcoal.
+        let tint = 0x6618_181C;
+        assert_eq!(tint_to_rgba(tint), [0x18, 0x18, 0x1C, 0x66]);
+        assert_eq!(tint_from_rgba(tint_to_rgba(tint)), tint);
+    }
+
+    #[test]
+    fn the_tint_channels_are_not_transposed() {
+        // A pure, opaque red, which is the one value that catches every swapped pair:
+        // red and blue reversed gives blue, and alpha in the wrong byte gives nothing.
+        assert_eq!(tint_to_rgba(0xFFFF_0000), [0xFF, 0x00, 0x00, 0xFF]);
+        assert_eq!(tint_from_rgba([0x00, 0x00, 0xFF, 0xFF]), 0xFF00_00FF);
+    }
+
+    #[test]
+    fn a_fully_transparent_tint_survives() {
+        assert_eq!(tint_from_rgba(tint_to_rgba(0x0000_0000)), 0);
+        assert_eq!(tint_to_rgba(0)[3], 0);
+    }
 
     #[test]
     fn defaults_round_trip() {

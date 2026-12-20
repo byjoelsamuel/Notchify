@@ -9,6 +9,7 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 pub struct Tray {
     _icon: TrayIcon,
     pin_id: tray_icon::menu::MenuId,
+    settings_id: tray_icon::menu::MenuId,
     quit_id: tray_icon::menu::MenuId,
 }
 
@@ -16,6 +17,7 @@ pub struct Tray {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
     TogglePin,
+    OpenSettings,
     Quit,
 }
 
@@ -48,12 +50,15 @@ impl Tray {
     pub fn new() -> Option<Self> {
         let menu = Menu::new();
         let pin = MenuItem::new("Keep open", true, None);
+        let settings = MenuItem::new("Settings…", true, None);
         let quit = MenuItem::new("Quit Notchify", true, None);
         menu.append(&pin).ok()?;
+        menu.append(&settings).ok()?;
         menu.append(&tray_icon::menu::PredefinedMenuItem::separator()).ok()?;
         menu.append(&quit).ok()?;
 
         let pin_id = pin.id().clone();
+        let settings_id = settings.id().clone();
         let quit_id = quit.id().clone();
 
         let tray = TrayIconBuilder::new()
@@ -63,7 +68,7 @@ impl Tray {
             .build()
             .ok()?;
 
-        Some(Self { _icon: tray, pin_id, quit_id })
+        Some(Self { _icon: tray, pin_id, settings_id, quit_id })
     }
 
     /// Non-blocking: returns whatever menu event is waiting, if any.
@@ -73,6 +78,8 @@ impl Tray {
             Some(TrayAction::Quit)
         } else if event.id == self.pin_id {
             Some(TrayAction::TogglePin)
+        } else if event.id == self.settings_id {
+            Some(TrayAction::OpenSettings)
         } else {
             None
         }

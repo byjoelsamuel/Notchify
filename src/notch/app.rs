@@ -12,6 +12,7 @@ use crate::lyrics::lrclib::{LyricsState, Song};
 use crate::media::{Command, MediaBridge, Snapshot, Track};
 use crate::notch::layout::Geometry;
 use crate::notch::paint;
+use crate::notch::settings::Settings;
 use crate::platform::{self, PxRect};
 use crate::system::{ScrollSteps, SystemBridge, SystemCommand, SystemState};
 
@@ -37,6 +38,7 @@ pub struct NotchApp {
     last_topmost: Instant,
 
     tray: Option<crate::tray::Tray>,
+    settings: Settings,
     geo: Geometry,
 
     /// Every attached monitor, rescanned periodically rather than per frame.
@@ -68,6 +70,7 @@ impl NotchApp {
 
         Self {
             pinned: config.start_pinned,
+            settings: Settings::new(&config),
             geo: Geometry::for_screen(&cc.egui_ctx, platform::primary_screen(), &config),
             monitors: platform::monitors(),
             last_monitor_scan: Instant::now(),
@@ -224,6 +227,41 @@ impl NotchApp {
         self.lyrics_for = Some(track);
     }
 
+    /// Shows the settings window while it is open, and applies anything it changed.
+    fn pump_settings(&mut self, ctx: &Context) {
+        if let Some(next) = self.settings.take_change() {
+            self.apply_config(next);
+        }
+        if self.settings.open {
+            let shared = self.settings.shared.clone();
+            self.settings.open = crate::notch::settings::show(ctx, &shared);
+        }
+    }
+
+    /// Adopts an edited config, redoing the Win32 work that depends on its values.
+    fn apply_config(&mut self, next: Config) {
+        let tint_changed = next.acrylic_tint != self.config.acrylic_tint;
+        // Only follow the stored pin when the window actually changed it. Otherwise
+        // nudging a slider would un-pin a panel the user had pinned from the notch.
+        if next.start_pinned != self.config.start_pinned {
+            self.pinned = next.start_pinned;
+        }
+        self.config = next;
+
+        if tint_changed {
+            if let Some(hwnd) = self.hwnd {
+                self.acrylic_ok = platform::apply_acrylic(hwnd, self.config.acrylic_tint);
+            }
+        }
+        // Geometry is recomputed every frame, but the region is only pushed when the
+        // rectangle changes, so a size edit needs the cache invalidated to take effect.
+        self.last_region = None;
+
+        // Losing a preference is not worth interrupting the UI over, so a failed write
+        // is ignored rather than surfaced.
+        let _ = self.config.save();
+    }
+
     /// The monitor the overlay belongs on, per the configured preference.
     fn target_screen(&self) -> PxRect {
         match self.config.monitor {
@@ -287,7 +325,11 @@ impl eframe::App for NotchApp {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     return;
                 }
-                Some(crate::tray::TrayAction::TogglePin) => self.pinned = !self.pinned,
+                Some(crate::tray::TrayAction::TogglePin) => self.toggle_pin(),
+                Some(crate::tray::TrayAction::OpenSettings) => {
+                    let config = self.config.clone();
+                    self.settings.open_with(&config);
+                }
                 None => {}
             }
         }
@@ -300,6 +342,8 @@ impl eframe::App for NotchApp {
             }
             self.last_topmost = now;
         }
+
+        self.pump_settings(ctx);
 
         self.refresh_media();
         self.refresh_system();

@@ -9,6 +9,8 @@ mod app;
 mod icons;
 #[cfg(windows)]
 mod paint;
+#[cfg(windows)]
+mod settings;
 
 #[cfg(windows)]
 pub use app::NotchApp;
