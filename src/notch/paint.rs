@@ -262,11 +262,21 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
         fade(TEXT_DIM, alpha),
     );
 
-    // Lyrics in the middle.
+    // Lyrics in the middle, which doubles as the swipe target: it is the largest piece
+    // of the panel with nothing clickable in it.
     let lyric_rect = Rect::from_min_max(
         inner.min + Vec2::new(0.0, 44.0),
         Vec2::new(inner.max.x, inner.max.y - 44.0).to_pos2(),
     );
+    let swipe = ui.interact(lyric_rect, ui.scope_id().with("swipe"), Sense::drag());
+    if swipe.dragged() {
+        app.add_drag(swipe.drag_delta().x);
+    }
+    if swipe.drag_stopped() {
+        if let Some(cmd) = app.take_swipe() {
+            action = Some(cmd);
+        }
+    }
     draw_lyrics(ui, panel, lyric_rect, alpha, app, snap.position_now_ms());
 
     // Progress and controls along the bottom.

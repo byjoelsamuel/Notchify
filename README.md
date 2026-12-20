@@ -50,7 +50,8 @@ choosing egui.
 | Seek | Click along the progress bar |
 | Start or pause the timer | Click the ring in the panel header |
 | Skip the timer phase, or reset it when stopped | Right-click the ring |
-| Switch between media and clipboard | The icon beside the pin |
+| Switch between media and clipboard | The icon beside the pin, or scroll sideways over the notch |
+| Previous or next track | Drag sideways across the middle of the panel |
 | Put a clipboard entry back | Click it |
 
 ## Configuration

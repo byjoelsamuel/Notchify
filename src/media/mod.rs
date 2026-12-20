@@ -118,9 +118,55 @@ pub fn seek_target_ms(fraction: f32, duration_secs: u64) -> Option<u64> {
     Some((f as f64 * duration_secs as f64 * 1000.0).round() as u64)
 }
 
+/// Turns a finished horizontal drag into a transport command.
+///
+/// Dragging left moves forward, matching the direction content moves when paging
+/// forward. Short drags are nothing: the panel is small and a click that slips a few
+/// pixels must not skip the track.
+pub fn swipe_command(drag_x: f32, threshold: f32) -> Option<Command> {
+    if !drag_x.is_finite() {
+        return None;
+    }
+    let threshold = threshold.max(1.0);
+    if drag_x <= -threshold {
+        Some(Command::Next)
+    } else if drag_x >= threshold {
+        Some(Command::Previous)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_left_swipe_skips_forward() {
+        assert_eq!(swipe_command(-60.0, 40.0), Some(Command::Next));
+        assert_eq!(swipe_command(60.0, 40.0), Some(Command::Previous));
+    }
+
+    #[test]
+    fn a_short_drag_is_not_a_swipe() {
+        // A click that slips a few pixels must not skip the track.
+        assert_eq!(swipe_command(0.0, 40.0), None);
+        assert_eq!(swipe_command(-39.0, 40.0), None);
+        assert_eq!(swipe_command(39.0, 40.0), None);
+        // Exactly at the threshold counts.
+        assert_eq!(swipe_command(-40.0, 40.0), Some(Command::Next));
+    }
+
+    #[test]
+    fn a_non_finite_drag_is_ignored() {
+        assert_eq!(swipe_command(f32::NAN, 40.0), None);
+    }
+
+    #[test]
+    fn a_zero_threshold_cannot_make_every_click_a_swipe() {
+        assert_eq!(swipe_command(0.0, 0.0), None);
+        assert_eq!(swipe_command(-1.0, 0.0), Some(Command::Next));
+    }
     use std::time::Duration;
 
     fn track(title: &str, artist: &str, secs: u64) -> Track {

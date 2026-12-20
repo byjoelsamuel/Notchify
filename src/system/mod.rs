@@ -114,15 +114,28 @@ pub fn step_volume(level: f32, steps: i32) -> f32 {
 /// largish delta while a precision touchpad sends a drizzle of small ones. Accumulating
 /// and keeping the remainder gives both the same feel without a touchpad swiping the
 /// volume from silent to full.
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct ScrollSteps {
     carry: f32,
+    per_step: f32,
 }
 
 /// Pixels of scroll that make one notch. Roughly one detent of a standard wheel.
-const PIXELS_PER_STEP: f32 = 24.0;
+pub const PIXELS_PER_STEP: f32 = 24.0;
+
+impl Default for ScrollSteps {
+    fn default() -> Self {
+        Self { carry: 0.0, per_step: PIXELS_PER_STEP }
+    }
+}
 
 impl ScrollSteps {
+    /// An accumulator with a different threshold, for an axis that should be harder to
+    /// trigger than the volume.
+    pub fn with_pixels_per_step(per_step: f32) -> Self {
+        Self { carry: 0.0, per_step: per_step.max(1.0) }
+    }
+
     /// Feeds one frame's scroll delta and returns the whole notches it completed.
     pub fn feed(&mut self, delta_px: f32) -> i32 {
         if !delta_px.is_finite() {
@@ -135,8 +148,8 @@ impl ScrollSteps {
         }
         self.carry += delta_px;
 
-        let steps = (self.carry / PIXELS_PER_STEP).trunc();
-        self.carry -= steps * PIXELS_PER_STEP;
+        let steps = (self.carry / self.per_step).trunc();
+        self.carry -= steps * self.per_step;
         steps as i32
     }
 }
@@ -289,6 +302,17 @@ mod tests {
     fn scrolling_down_counts_down() {
         let mut acc = ScrollSteps::default();
         assert_eq!(acc.feed(-48.0), -2);
+    }
+
+    #[test]
+    fn a_raised_threshold_takes_more_scrolling() {
+        let mut acc = ScrollSteps::with_pixels_per_step(90.0);
+        assert_eq!(acc.feed(80.0), 0, "a diagonal nudge must not count");
+        assert_eq!(acc.feed(20.0), 1);
+
+        // A threshold below one pixel would fire on every frame of a smooth scroll.
+        let mut floored = ScrollSteps::with_pixels_per_step(0.0);
+        assert_eq!(floored.feed(1.0), 1);
     }
 
     #[test]

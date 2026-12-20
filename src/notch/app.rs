@@ -19,6 +19,9 @@ use crate::platform::{self, PxRect};
 use crate::system::{ScrollSteps, SystemBridge, SystemCommand, SystemState};
 use crate::timer::{Durations, Timer};
 
+/// How far a horizontal drag must travel to count as a swipe, in logical points.
+const SWIPE_POINTS: f32 = 48.0;
+
 /// What the expanded panel is showing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PanelView {
@@ -67,6 +70,11 @@ pub struct NotchApp {
     system_state: SystemState,
     /// Scroll over the notch adjusts the volume; this turns pixels into wheel notches.
     scroll: ScrollSteps,
+    /// Horizontal scroll switches the view. A higher threshold than the volume, so a
+    /// diagonal flick on a touchpad does not change the view on the way past.
+    scroll_x: ScrollSteps,
+    /// Horizontal drag in progress across the panel, in points.
+    drag_x: f32,
     /// The volume readout is transient: shown just after a change, then it goes away.
     volume_shown_until: Instant,
 
@@ -108,6 +116,8 @@ impl NotchApp {
             clipboard,
             system_state: SystemState::default(),
             scroll: ScrollSteps::default(),
+            scroll_x: ScrollSteps::with_pixels_per_step(90.0),
+            drag_x: 0.0,
             volume_shown_until: Instant::now(),
             timer,
             view: PanelView::Media,
@@ -188,7 +198,19 @@ impl NotchApp {
         // `smooth_scroll_delta` rather than the raw events: egui spreads a wheel notch
         // over a few frames, and the total still comes to the same distance, which is
         // all the accumulator cares about.
-        let delta = ctx.input(|i| i.smooth_scroll_delta.y);
+        let (delta, delta_x) = ctx.input(|i| (i.smooth_scroll_delta.y, i.smooth_scroll_delta.x));
+
+        // Horizontal first: a tilt wheel and a touchpad both report it, and nothing else
+        // over the notch uses it.
+        if delta_x != 0.0 {
+            let steps = self.scroll_x.feed(delta_x);
+            if steps > 0 {
+                self.set_view(PanelView::Clipboard);
+            } else if steps < 0 {
+                self.set_view(PanelView::Media);
+            }
+        }
+
         if delta == 0.0 {
             return;
         }
@@ -501,6 +523,28 @@ impl NotchApp {
 
     pub(crate) fn view(&self) -> PanelView {
         self.view
+    }
+
+    /// Selects a view directly. Ignored when the clipboard is off and the clipboard view
+    /// is asked for, since there would be nothing to show.
+    pub(crate) fn set_view(&mut self, view: PanelView) {
+        if view == PanelView::Clipboard && !self.config.clipboard_history {
+            return;
+        }
+        self.view = view;
+    }
+
+    /// Accumulates a horizontal drag across the panel.
+    pub(crate) fn add_drag(&mut self, dx: f32) {
+        if dx.is_finite() {
+            self.drag_x += dx;
+        }
+    }
+
+    /// Converts the finished drag into a transport command, if it went far enough.
+    pub(crate) fn take_swipe(&mut self) -> Option<Command> {
+        let dx = std::mem::take(&mut self.drag_x);
+        crate::media::swipe_command(dx, SWIPE_POINTS)
     }
 
     /// Switches between the media and clipboard views, if the clipboard is enabled.
