@@ -19,6 +19,9 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 # and text helpers inside the Linux test run, which is where the scaling maths is
 # easiest to get wrong and impossible to eyeball.
 egui = "0.38"
+# Album art only ever arrives as PNG or JPEG from a media session, so the rest of the
+# decoders are weight the overlay does not need.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 # The GUI stack is Windows-only. eframe's default features drag in the x11 and wayland
 # backends, which are dead weight here.

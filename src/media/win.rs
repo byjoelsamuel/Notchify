@@ -9,9 +9,11 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionManager as SessionManager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
 };
+use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
 
+use super::art::{self, SharedArt};
 use super::{Command, Snapshot, Track};
 
 /// How often the session is polled. Four times a second is enough for a position
@@ -20,6 +22,11 @@ const POLL: Duration = Duration::from_millis(250);
 
 /// WinRT TimeSpan and DateTime both count 100-nanosecond ticks.
 const TICKS_PER_MS: i64 = 10_000;
+
+/// Ceiling on a thumbnail stream. Album art runs to a few hundred kilobytes; a player
+/// offering far more is handing over something other than a cover, and decoding it would
+/// stall the worker.
+const MAX_ART_BYTES: u64 = 8 << 20;
 
 pub struct MediaBridge {
     latest: Arc<Mutex<Option<Snapshot>>>,
@@ -62,6 +69,12 @@ fn run(latest: Arc<Mutex<Option<Snapshot>>>, commands: Receiver<Command>) {
     // measurable cost and gains nothing — it tracks session changes itself.
     let mut manager: Option<SessionManager> = None;
 
+    // Art is fetched and decoded only when the song changes: reading the stream and
+    // decoding a JPEG four times a second would be most of this thread's cost, for a
+    // picture that does not change while a track plays.
+    let mut art_for: Option<(String, String)> = None;
+    let mut art: Option<SharedArt> = None;
+
     loop {
         if manager.is_none() {
             manager = SessionManager::RequestAsync().ok().and_then(|op| op.join().ok());
@@ -84,7 +97,20 @@ fn run(latest: Arc<Mutex<Option<Snapshot>>>, commands: Receiver<Command>) {
             }
         }
 
-        let snapshot = session.as_ref().and_then(read_session);
+        let mut snapshot = session.as_ref().and_then(read_session);
+
+        if let Some(snap) = snapshot.as_mut() {
+            let key = snap.track.as_ref().map(|t| (t.title.clone(), t.artist.clone()));
+            if key != art_for {
+                art_for = key;
+                art = match (&art_for, session.as_ref()) {
+                    (Some(_), Some(s)) => fetch_art(s),
+                    _ => None,
+                };
+            }
+            snap.art = art.clone();
+        }
+
         if let Ok(mut guard) = latest.lock() {
             match snapshot {
                 Some(s) => *guard = Some(s),
@@ -173,10 +199,39 @@ fn read_session(session: &Session) -> Option<Snapshot> {
 
     Some(Snapshot {
         track,
+        // Filled in by the poll loop, which owns the cache across iterations.
+        art: None,
         playing,
         position_ms: if playing { reported_ms + staleness_ms } else { reported_ms },
         sampled_at,
         can_next,
         can_prev,
     })
+}
+
+/// Reads the session's thumbnail and decodes it.
+///
+/// Every step is allowed to fail quietly: plenty of players advertise a thumbnail and
+/// then return an empty stream, a stream of the wrong content type, or nothing at all,
+/// and the panel simply draws without art in that case.
+fn fetch_art(session: &Session) -> Option<SharedArt> {
+    let props = session.TryGetMediaPropertiesAsync().ok()?.join().ok()?;
+    let reference: IRandomAccessStreamReference = props.Thumbnail().ok()?;
+    let stream = reference.OpenReadAsync().ok()?.join().ok()?;
+
+    let size = stream.Size().ok()?;
+    if size == 0 || size > MAX_ART_BYTES {
+        return None;
+    }
+
+    let reader = DataReader::CreateDataReader(&stream).ok()?;
+    let loaded = reader.LoadAsync(size as u32).ok()?.join().ok()?;
+    if loaded == 0 {
+        return None;
+    }
+
+    let mut bytes = vec![0u8; loaded as usize];
+    reader.ReadBytes(&mut bytes).ok()?;
+
+    art::decode(&bytes).map(std::sync::Arc::new)
 }

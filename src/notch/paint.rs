@@ -4,7 +4,7 @@
 
 use egui::{
     Align2, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Rect,
-    Response, Sense, Stroke, Ui, Vec2,
+    Response, Sense, Stroke, TextureId, Ui, Vec2,
 };
 
 use super::app::{Action, NotchApp};
@@ -52,11 +52,12 @@ pub fn draw(ui: &mut Ui, geo: &Geometry, app: &mut NotchApp) -> Action {
         // A faint fill and hairline over the acrylic. When acrylic is unavailable this
         // is all there is, so it carries far more alpha in that case to keep text
         // legible against whatever happens to be behind the window.
-        let fill = if app.acrylic_ok() {
-            Color32::from_rgba_unmultiplied(12, 12, 16, 90)
-        } else {
-            Color32::from_rgba_unmultiplied(12, 12, 16, 235)
-        };
+        // The art's accent is mixed in at low strength over a dark base. At full
+        // strength the panel competes with the cover it sits next to, and light sleeves
+        // make the text unreadable.
+        let base = tint_base(app);
+        let alpha = if app.acrylic_ok() { 90 } else { 235 };
+        let fill = Color32::from_rgba_unmultiplied(base[0], base[1], base[2], alpha);
         painter.rect_filled(panel, CornerRadius::same(corner as u8), fill);
         painter.rect_stroke(
             panel,
@@ -159,9 +160,24 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
         return action;
     }
 
-    let painter = ui.painter_at(panel);
     let snap = app.snapshot().clone();
     let track = snap.track.clone().unwrap_or_default();
+
+    // Album art on the left, with the text block shifted clear of it.
+    let art_size = (inner.height() * 0.46).min(76.0);
+    let art_texture =
+        if app.config().show_album_art { app.art_texture(&ui.ctx().clone()) } else { None };
+    let text_x = match art_texture {
+        Some(texture) => {
+            let rect = Rect::from_min_size(inner.min, Vec2::splat(art_size));
+            draw_art(ui, panel, rect, alpha, texture);
+            inner.min.x + art_size + 12.0
+        }
+        None => inner.min.x,
+    };
+    let inner = Rect::from_min_max(Vec2::new(text_x, inner.min.y).to_pos2(), inner.max);
+
+    let painter = ui.painter_at(panel);
 
     // Title and artist.
     painter.text(
@@ -355,4 +371,30 @@ fn draw_controls(
         }
     }
     clicked
+}
+
+/// Blends the art's accent into the panel's dark base.
+///
+/// Kept separate because it is the one part of the tint that has to behave for every
+/// sleeve, pale ones included, and it is cheap to reason about in isolation.
+fn tint_base(app: &NotchApp) -> [u8; 3] {
+    const DARK: [u8; 3] = [12, 12, 16];
+    if !app.config().tint_from_art {
+        return DARK;
+    }
+    let Some(art) = app.snapshot().art.as_ref() else {
+        return DARK;
+    };
+    crate::media::art::blend(DARK, art.accent, 0.22)
+}
+
+/// Draws an already-uploaded cover.
+fn draw_art(ui: &Ui, clip: Rect, rect: Rect, alpha: f32, texture: TextureId) {
+    let painter = ui.painter_at(clip);
+    painter.image(
+        texture,
+        rect,
+        Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+        Color32::from_white_alpha((255.0 * alpha) as u8),
+    );
 }

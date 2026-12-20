@@ -37,6 +37,11 @@ pub struct NotchApp {
     tray: Option<crate::tray::Tray>,
     geo: Geometry,
 
+    /// The uploaded cover and the art identity it was built from. egui's `load_texture`
+    /// allocates on every call rather than caching by name, so without this the overlay
+    /// re-uploads the cover on every frame it paints.
+    art_texture: Option<(String, egui::TextureHandle)>,
+
     snapshot: Snapshot,
     /// The song the lyrics in hand belong to, so a track change invalidates them.
     lyrics_for: Option<Track>,
@@ -62,6 +67,7 @@ impl NotchApp {
             acrylic_ok: false,
             last_frame: Instant::now(),
             last_topmost: Instant::now(),
+            art_texture: None,
             snapshot: Snapshot::default(),
             lyrics_for: None,
             lyrics: LyricsState::None,
@@ -262,6 +268,24 @@ impl NotchApp {
 
     pub(crate) fn config(&self) -> &Config {
         &self.config
+    }
+
+    /// The texture for the current cover, uploading it only when the art changes.
+    pub(crate) fn art_texture(&mut self, ctx: &Context) -> Option<egui::TextureId> {
+        let art = self.snapshot.art.clone()?;
+        let key = crate::media::art::identity(&art);
+
+        if self.art_texture.as_ref().is_none_or(|(k, _)| k != &key) {
+            let image = egui::ColorImage::from_rgba_unmultiplied(
+                [art.width as usize, art.height as usize],
+                &art.rgba,
+            );
+            let handle =
+                ctx.load_texture(format!("notch-art-{key}"), image, egui::TextureOptions::LINEAR);
+            self.art_texture = Some((key, handle));
+        }
+
+        self.art_texture.as_ref().map(|(_, h)| h.id())
     }
 }
 

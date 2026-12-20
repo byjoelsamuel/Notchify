@@ -8,6 +8,8 @@
 //! would stutter the spring animations. The thread owns the session objects and
 //! publishes immutable snapshots; the UI only ever reads a snapshot.
 
+pub mod art;
+
 #[cfg(windows)]
 mod win;
 
@@ -49,6 +51,8 @@ impl Track {
 #[derive(Debug, Clone)]
 pub struct Snapshot {
     pub track: Option<Track>,
+    /// Decoded album art for `track`, shared rather than copied per snapshot.
+    pub art: Option<art::SharedArt>,
     pub playing: bool,
     /// Playback position at `sampled_at`, already corrected for how stale the player's
     /// own report was.
@@ -64,6 +68,7 @@ impl Default for Snapshot {
     fn default() -> Self {
         Self {
             track: None,
+            art: None,
             playing: false,
             position_ms: 0,
             sampled_at: Instant::now(),
