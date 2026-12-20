@@ -8,6 +8,7 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use crate::anim::Spring;
 use crate::clipboard::ClipboardBridge;
 use crate::config::{Config, MonitorChoice};
+use crate::dock::Dock;
 use crate::hotkey::HotkeyBridge;
 use crate::lyrics::fetch::LyricsBridge;
 use crate::lyrics::lrclib::{LyricsState, Song};
@@ -37,6 +38,7 @@ pub struct NotchApp {
     system: SystemBridge,
     hotkey: HotkeyBridge,
     clipboard: ClipboardBridge,
+    dock: Dock,
 
     /// 0 collapsed, 1 fully expanded. One spring drives both axes so the panel grows as
     /// a single object rather than two independently-timed edges.
@@ -97,6 +99,7 @@ impl NotchApp {
         let hotkey = HotkeyBridge::spawn(config.hotkey());
         let timer = Timer::new(config.timer_mode());
         let clipboard = ClipboardBridge::spawn(config.clipboard_entries as usize);
+        let dock = Dock::new(&config);
 
         Self {
             pinned: config.start_pinned,
@@ -114,6 +117,7 @@ impl NotchApp {
             system: SystemBridge::spawn(),
             hotkey,
             clipboard,
+            dock,
             system_state: SystemState::default(),
             scroll: ScrollSteps::default(),
             scroll_x: ScrollSteps::with_pixels_per_step(90.0),
@@ -306,6 +310,7 @@ impl NotchApp {
         if hotkey_changed {
             self.hotkey.set(self.config.hotkey());
         }
+        self.dock.set_config(&self.config);
         // A no-op when the mode has not changed, and a full reset when it has, since a
         // count-up reading left over from a countdown would be nonsense.
         self.timer.set_mode(self.config.timer_mode());
@@ -409,6 +414,9 @@ impl eframe::App for NotchApp {
             self.toggle_pin();
         }
         self.pump_settings(ctx);
+        if self.config.show_dock {
+            self.dock.show(ctx);
+        }
 
         // The timer takes the same delta as the springs. A dropped frame or a long idle
         // costs it nothing, which is the whole reason it is driven this way.

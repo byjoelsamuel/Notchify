@@ -27,13 +27,15 @@ footprint over breadth of configuration.
 - Pomodoro and stopwatch, with the remaining time in the collapsed pill
 - Clipboard history as a second panel view, click an entry to put it back
 - Follows the primary display or the one the cursor is on, and survives a scale change
+- A magnifying dock at the bottom of the primary display, showing running applications
+  grouped by process, revealed by moving the cursor to the bottom edge
 - Settings window, a global hotkey, a pin to hold the panel open, and a tray menu
 
 **Planned**
 
 [ROADMAP.md](ROADMAP.md) has the full list with the Windows API each feature needs. The
-dock is the largest piece left, followed by gestures, screen-region OCR, and notifications
-in the notch.
+dock does not yet pin applications, hide the Windows taskbar or show live window previews.
+After those, screen-region OCR and notifications in the notch.
 
 Out of scope: the AI assistant, finance tracking, prayer times, phone transfer, offline
 translation, and GPU-rendered glass effects. The last of those runs against the reason for
@@ -53,6 +55,8 @@ choosing egui.
 | Switch between media and clipboard | The icon beside the pin, or scroll sideways over the notch |
 | Previous or next track | Drag sideways across the middle of the panel |
 | Put a clipboard entry back | Click it |
+| Show the dock | Move the cursor to the bottom edge of the screen |
+| Focus an application | Click its dock icon |
 
 ## Configuration
 

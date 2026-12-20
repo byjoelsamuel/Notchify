@@ -9,15 +9,17 @@ use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
 use windows::Win32::Graphics::Gdi::{
-    CreateRoundRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW, SetWindowRgn, HDC,
-    HMONITOR, HRGN, MONITORINFO,
+    CreateRoundRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint,
+    SetWindowRgn, HDC, HMONITOR, HRGN, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, SetWindowLongPtrW,
-    SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    EnumWindows, GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, GetWindowTextW,
+    GetWindowThreadProcessId, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
+    SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 
 use super::PxRect;
@@ -190,6 +192,66 @@ pub fn set_topmost(hwnd: isize) {
 // ---------------------------------------------------------------------------
 // Geometry and input
 // ---------------------------------------------------------------------------
+
+/// The primary monitor's work area in physical pixels: the screen without the taskbar.
+///
+/// The notch wants the physical top edge, but the dock wants this, so that it sits above
+/// the taskbar instead of underneath it.
+pub fn primary_work_area() -> PxRect {
+    unsafe {
+        let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        let mut info =
+            MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetMonitorInfoW(monitor, &mut info).as_bool() {
+            let w = info.rcWork;
+            PxRect::new(w.left, w.top, w.right - w.left, w.bottom - w.top)
+        } else {
+            primary_screen()
+        }
+    }
+}
+
+/// Finds one of our own windows by its exact title.
+///
+/// eframe does not expose the raw window handle of a child viewport, and the dock needs
+/// one: acrylic, the overlay styles and the region clipping are all `HWND` operations.
+/// Matching on title is restricted to this process, so it cannot pick up a window
+/// belonging to anything else.
+pub fn find_own_window(title: &str) -> Option<isize> {
+    struct Search {
+        wanted: Vec<u16>,
+        process: u32,
+        found: Option<isize>,
+    }
+
+    unsafe extern "system" fn visit(hwnd: HWND, data: LPARAM) -> BOOL {
+        let search = unsafe { &mut *(data.0 as *mut Search) };
+
+        let mut process = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut process)) };
+        if process != search.process {
+            return true.into();
+        }
+
+        let mut buffer = [0u16; 256];
+        let len = unsafe { GetWindowTextW(hwnd, &mut buffer) } as usize;
+        if buffer[..len] == search.wanted[..] {
+            search.found = Some(hwnd.0 as isize);
+            return false.into();
+        }
+        true.into()
+    }
+
+    let mut search = Search {
+        wanted: title.encode_utf16().collect(),
+        process: unsafe { GetCurrentProcessId() },
+        found: None,
+    };
+    unsafe {
+        let _ = EnumWindows(Some(visit), LPARAM(&raw mut search as isize));
+    }
+    search.found
+}
 
 /// Cursor position in physical screen pixels.
 ///

@@ -81,7 +81,8 @@ pub fn show(ctx: &Context, shared: &Shared) -> bool {
     let still_open = Arc::new(Mutex::new(true));
     let closed_flag = Arc::clone(&still_open);
 
-    ctx.show_viewport_deferred(viewport_id(), builder(), move |ctx, class| {
+    // The callback is handed a `Ui` for the new viewport, not its `Context`.
+    ctx.show_viewport_deferred(viewport_id(), builder(), move |ui, class| {
         if class == ViewportClass::EmbeddedWindow {
             // The backend would not give us a real window. Nothing useful to draw.
             if let Ok(mut open) = closed_flag.lock() {
@@ -90,13 +91,13 @@ pub fn show(ctx: &Context, shared: &Shared) -> bool {
             return;
         }
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default_margins().show(ui, |ui| {
             if let Ok(mut config) = shared.lock() {
                 body(ui, &mut config);
             }
         });
 
-        if ctx.input(|i| i.viewport().close_requested()) {
+        if ui.input(|i| i.viewport().close_requested()) {
             if let Ok(mut open) = closed_flag.lock() {
                 *open = false;
             }
@@ -144,6 +145,23 @@ fn body(ui: &mut egui::Ui, config: &mut Config) {
             config.show_album_art,
             egui::Checkbox::new(&mut config.tint_from_art, "Tint the panel from the cover"),
         );
+
+        ui.add_space(12.0);
+        ui.heading("Dock");
+        ui.checkbox(&mut config.show_dock, "Show the dock");
+        ui.add_enabled_ui(config.show_dock, |ui| {
+            size_row(ui, "Icon size", &mut config.dock_icon_size, (24.0, 96.0));
+            size_row(ui, "Magnification", &mut config.dock_magnify, (0.0, 64.0));
+            size_row(ui, "Spacing", &mut config.dock_gap, (0.0, 32.0));
+            size_row(ui, "Magnifier reach", &mut config.dock_radius, (40.0, 400.0));
+            ui.label(
+                egui::RichText::new(
+                    "Move the cursor to the bottom edge of the screen to show it. It sits \
+                     above the taskbar, on the primary display.",
+                )
+                .weak(),
+            );
+        });
 
         ui.add_space(12.0);
         ui.heading("Clipboard");

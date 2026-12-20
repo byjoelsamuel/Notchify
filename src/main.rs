@@ -5,6 +5,7 @@
 mod anim;
 mod clipboard;
 mod config;
+mod dock;
 mod hotkey;
 mod lyrics;
 mod media;

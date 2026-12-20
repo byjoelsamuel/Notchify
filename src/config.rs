@@ -47,6 +47,7 @@ pub struct Config {
     /// Tint the panel from the album art's dominant colour.
     pub tint_from_art: bool,
     pub show_timer: bool,
+    pub show_dock: bool,
     pub clipboard_history: bool,
     /// How many clipboard entries to keep.
     pub clipboard_entries: u32,
@@ -70,6 +71,13 @@ pub struct Config {
     /// Extra slack once open, so the panel does not shut on the way to a button.
     pub leave_slack: f32,
 
+    // Dock, in logical points
+    pub dock_icon_size: f32,
+    pub dock_magnify: f32,
+    pub dock_gap: f32,
+    /// How far along the dock the magnification reaches.
+    pub dock_radius: f32,
+
     // Appearance, 0xAARRGGBB
     pub acrylic_tint: u32,
 }
@@ -87,6 +95,7 @@ impl Default for Config {
             show_album_art: true,
             tint_from_art: true,
             show_timer: true,
+            show_dock: true,
             clipboard_history: true,
             clipboard_entries: 20,
             stopwatch: false,
@@ -100,6 +109,10 @@ impl Default for Config {
             expanded_height: 184.0,
             hover_slack: 6.0,
             leave_slack: 24.0,
+            dock_icon_size: 44.0,
+            dock_magnify: 22.0,
+            dock_gap: 8.0,
+            dock_radius: 120.0,
             acrylic_tint: 0x6618_181C,
         }
     }
