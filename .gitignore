@@ -1,3 +1,6 @@
 /target
 **/*.rs.bk
 *.pdb
+
+# Local release staging; releases are built by CI.
+/dist

@@ -13,9 +13,14 @@ being light and staying out of the way rather than for configurability.
 ## Why it exists
 
 [Aya Notch](https://ayasa.id/notch/) is excellent and does all of this already. It is also
-closed source and charges for most of what I want. [V-Notch](https://github.com/w0otdev/V-Notch)
-is open source (Apache-2.0) but is C# and stops at the notch itself. Notchify is a
-clean-room take: Aya's feature set, V-Notch's openness, in Rust.
+closed source, and the Dock, widgets and moving lyrics are behind Pro.
+[V-Notch](https://github.com/w0otdev/V-Notch) is free and open source (Apache-2.0), and
+has grown well past the notch — a Spotlight launcher, clipboard history, a file shelf,
+an audio mixer, offline translation — with a D3D11 glass renderer that wants a discrete
+GPU. Notchify is a clean-room take on the parts of both that I'd actually use: no code
+from either, and small enough to stay out of the way.
+
+[ROADMAP.md](ROADMAP.md) tracks what the other two have and what's worth taking.
 
 ## Status
 

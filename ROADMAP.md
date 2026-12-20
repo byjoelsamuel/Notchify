@@ -1,0 +1,114 @@
+# Roadmap
+
+Where Notchify goes after v0.1.0, drawn from what [V-Notch](https://github.com/w0otdev/V-Notch)
+and [Aya Notch](https://ayasa.id/notch/) actually ship today.
+
+## How this list was built, and a licensing note
+
+The V-Notch features below come from its README, its usage table and the **names** of its
+localisation keys — not from reading its C# or Rust. That matters: the Notchify README
+claims a clean-room implementation, and reading another project's source to reimplement
+its behaviour is exactly what that claim rules out. Everything here is "what the product
+does", which is observable from the outside, not "how it does it".
+
+V-Notch is Apache-2.0, which is permissive — its code *could* be used with attribution
+and a NOTICE file. That is a decision to make deliberately rather than drift into. Keeping
+clean-room costs re-derivation; taking the Apache route costs the "no code was taken"
+line in the README. Either is fine; mixing them accidentally is not.
+
+Two claims in the README are now out of date and have been corrected: V-Notch does not
+"stop at the notch itself" — it has a Spotlight launcher, clipboard history, a file
+shelf, translation and an audio mixer — and it is no longer pure C#, having moved hot
+paths into a Rust native library under `rust/`.
+
+## What the other two have
+
+**V-Notch** (free, open source): Dynamic Island mode, media controls with album art and
+seeking, synced lyrics over colour gradients, per-app audio mixer, file shelf with
+drag-in/drag-out, gestures (swipe for tracks, scroll for views), clipboard history with
+copy notifications, Spotlight launcher on `Alt+Space` with app/file search and a
+calculator, Spotlight AI, offline translation, white noise, weather, network and battery
+readouts, a Control Center, privacy indicators, a timer, a word clock, a "stay behind
+windows" desktop layer, Liquid Glass rendered with D3D11, 10+ locales, settings
+import/export, and a signed installer with an update channel.
+
+**Aya Notch** (free tier plus Pro): the notch with music, timers, water tracking, prayer
+times, tasks and files; a Focus timer with Pomodoro and stopwatch; a Control Center for
+volume, brightness, Wi-Fi, Bluetooth, airplane mode and lock/sleep; notifications in the
+notch; Ask Aya on your own API key. **Pro** covers the Dock, Quick Panel, top bar, Dock
+modules, wallpapers, desktop widgets, the wide Home layout, Stage Manager, Standby
+lyrics, screen capture, the Teleprompter, and moving lyrics in Kinetic/Poster/Stacked
+styles. The Dock comes as a floating magnifying Dock or a taskbar style, and can hide the
+Windows taskbar and restore it on exit.
+
+## Tier 1 — finish what v0.1.0 started
+
+These make the existing notch good rather than merely working. All are small, and none
+need a new subsystem.
+
+| | Feature | What it needs | Size |
+|---|---|---|---|
+| | **Album art** | GSMTC already exposes `Thumbnail` as an `IRandomAccessStreamReference`; decode with `image` and upload as an egui texture. Tints the panel from the art's dominant colour, which is most of what makes V-Notch's media view look good. | S |
+| | **Seek by clicking the progress bar** | `TryChangePlaybackPositionAsync` on the session already in `media/win.rs`. | S |
+| | **Volume** | Core Audio `IAudioEndpointVolume` for master; `IAudioSessionManager2` for the per-app mixer. Scroll over the notch to change it. | M |
+| | **Battery and Wi-Fi** | `GetSystemPowerStatus` for battery; `NetworkInformation` for the SSID and signal. Both are a line of text in the collapsed pill. | S |
+| | **Multi-monitor** | `EnumDisplayMonitors`, and follow the monitor the cursor is on, or a chosen one. Today the notch is pinned to the primary display and does not survive a DPI change without a restart. | M |
+| | **Settings and persistence** | A TOML file next to the exe; a settings window is a second egui viewport. Everything below needs somewhere to store a toggle, so this unblocks the rest. | M |
+| | **Hotkey** | `RegisterHotKey` to pin/unpin and to force the panel open. | S |
+| | **CJK text** | The panel loads Segoe UI, which has no CJK coverage, so Japanese and Chinese lyrics render as boxes. Add Yu Gothic / Microsoft YaHei as an egui fallback font. | S |
+
+## Tier 2 — the dock
+
+The one headline feature the README promises and v0.1.0 does not have. It is a second
+always-on-top window reusing `platform::` wholesale, so most of the cost is in the
+shell integration rather than the drawing.
+
+| | Feature | What it needs | Size |
+|---|---|---|---|
+| | **Dock window** | A second eframe viewport, bottom-centred, same acrylic and region clipping. | M |
+| | **Hover magnification** | The existing `Spring` per icon, targeted off cursor distance. `anim.rs` was written for this. | S |
+| | **Running apps and icons** | `EnumWindows` filtered to real top-level windows, `GetWindowThreadProcessId` to group by process, `SHGetFileInfo` for the icon. | M |
+| | **Window previews** | DWM thumbnails (`DwmRegisterThumbnail`) — the compositor renders the live preview, so there is no capture loop to pay for. | M |
+| | **Pin and reorder** | Needs settings persistence from Tier 1. | S |
+| | **Hide the Windows taskbar** | `SHAppBarMessage` with `ABS_AUTOHIDE`, restored on exit. Register as an appbar so maximised windows do not cover the dock. | M |
+
+## Tier 3 — the features worth stealing
+
+Ordered by value for the effort, not by how impressive they sound.
+
+| | Feature | What it needs | Size |
+|---|---|---|---|
+| | **Notifications in the notch** | `UserNotificationListener` with `RequestAccessAsync`. **Risk:** this API historically needs package identity, so an unpackaged exe may be refused — worth a spike before committing. Fallback is an MSIX package, which also gets you Store distribution. | L |
+| | **Quick panel** | Wi-Fi, Bluetooth, brightness, volume. Brightness is WMI `WmiMonitorBrightnessMethods` on internal panels and DDC/CI on external ones; the rest is Core Audio and `Windows.Devices.Radios`. | L |
+| | **Clipboard history** | `AddClipboardFormatListener` and `WM_CLIPBOARDUPDATE`. Cheap, genuinely useful daily, and a good fit for a panel you already look at. | M |
+| | **Pomodoro / focus timer** | Pure logic, trivially testable, no new Windows API. The best ratio on this list. | S |
+| | **Gestures** | Swipe for tracks, scroll to switch views. Needs only the mouse events egui already delivers. | S |
+| | **Desktop widgets** | Clock, weather, notes, music as separate always-on-top windows on the desktop layer (`WS_EX_NOACTIVATE`, pinned below maximised windows). | L |
+| | **Spotlight launcher** | Enumerate Start Menu `.lnk` files, fuzzy match, plus an expression evaluator. A self-contained project that does not touch the notch. | L |
+| | **File shelf** | Drag files onto the notch and back out. Needs OLE `IDropTarget` and `DoDragDrop`, which is the most awkward COM work on this list from Rust. | L |
+
+## Tier 4 — deliberately not
+
+The README already rules out the AI assistant, finance tracking, prayer times and phone
+transfer. Three more worth ruling out explicitly, since both of the others ship them:
+
+- **Liquid Glass / D3D11 refraction.** V-Notch wants a discrete GPU for this. It is
+  directly against Notchify's reason for choosing egui — a 15–30 MB, low-idle overlay.
+- **Offline translation.** A language model's worth of weights inside a notch.
+- **Screen capture and teleprompter.** Unrelated to a notch; better as separate tools.
+
+## Suggested order
+
+1. **Settings persistence**, because everything after it needs a toggle.
+2. **Album art and seeking** — the biggest visible gain for the least work, and the media
+   plumbing already exists.
+3. **Battery, Wi-Fi, volume, CJK fonts** — a batch of small wins.
+4. **The dock**, since the README promises it.
+5. **Pomodoro, gestures, clipboard** — small, self-contained, high daily value.
+6. **Notifications**, after a spike on whether `UserNotificationListener` works unpackaged.
+
+## Sources
+
+- [V-Notch](https://github.com/w0otdev/V-Notch) — README, usage table, locale key names
+- [Aya Notch](https://ayasa.id/notch/) and its
+  [Microsoft Store listing](https://apps.microsoft.com/detail/9nvmcg7kz5j2)
