@@ -85,8 +85,14 @@ fn fade(c: Color32, a: f32) -> Color32 {
     Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), (c.a() as f32 * a) as u8)
 }
 
-fn clock_text() -> String {
-    chrono::Local::now().format("%H:%M").to_string()
+fn clock_text(config: &crate::config::Config) -> String {
+    let fmt = match (config.clock_24h, config.show_seconds) {
+        (true, false) => "%H:%M",
+        (true, true) => "%H:%M:%S",
+        (false, false) => "%l:%M %p",
+        (false, true) => "%l:%M:%S %p",
+    };
+    chrono::Local::now().format(fmt).to_string().trim().to_string()
 }
 
 fn date_text() -> String {
@@ -106,7 +112,7 @@ fn draw_collapsed(ui: &Ui, panel: Rect, alpha: f32, app: &NotchApp) {
     painter.text(
         panel.center(),
         Align2::CENTER_CENTER,
-        clock_text(),
+        clock_text(app.config()),
         FontId::proportional(14.0),
         fade(TEXT, alpha),
     );
@@ -149,7 +155,7 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     }
 
     if !has_media {
-        draw_clock_face(ui, inner, alpha);
+        draw_clock_face(ui, inner, alpha, app.config());
         return action;
     }
 
@@ -192,12 +198,12 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     action
 }
 
-fn draw_clock_face(ui: &Ui, inner: Rect, alpha: f32) {
+fn draw_clock_face(ui: &Ui, inner: Rect, alpha: f32, config: &crate::config::Config) {
     let painter = ui.painter_at(inner);
     painter.text(
         inner.center() - Vec2::new(0.0, 12.0),
         Align2::CENTER_CENTER,
-        clock_text(),
+        clock_text(config),
         FontId::proportional(44.0),
         fade(TEXT, alpha),
     );

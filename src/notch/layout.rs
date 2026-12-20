@@ -5,14 +5,8 @@
 
 use egui::Context;
 
+use crate::config::Config;
 use crate::platform::{self, PxRect};
-
-/// Collapsed size in logical points: a quiet pill, roughly a notch's worth of screen.
-pub const COLLAPSED: (f32, f32) = (190.0, 32.0);
-
-/// Expanded size in logical points. The window is always created at this size — only
-/// the region changes — so nothing is ever resized mid-animation.
-pub const EXPANDED: (f32, f32) = (520.0, 184.0);
 
 const CORNER_COLLAPSED: f32 = 14.0;
 const CORNER_EXPANDED: f32 = 22.0;
@@ -38,6 +32,11 @@ pub struct Geometry {
     pub scale: f32,
     /// The window's own rectangle on screen, in physical pixels.
     pub window: PxRect,
+    /// Collapsed size in logical points.
+    pub collapsed: (f32, f32),
+    /// Expanded size in logical points. The window is created at this size and only the
+    /// region changes, so nothing is ever resized mid-animation.
+    pub expanded: (f32, f32),
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
@@ -45,25 +44,29 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 impl Geometry {
-    pub fn for_window(ctx: &Context, hwnd: Option<isize>) -> Self {
+    pub fn for_window(ctx: &Context, hwnd: Option<isize>, config: &Config) -> Self {
         let scale = ctx.pixels_per_point();
+        let expanded = config.expanded();
         let window = match hwnd {
             Some(h) => {
                 let screen = platform::screen_for_window(h);
                 // The window is centred horizontally against the top edge. Computed
                 // rather than queried so it stays right if the window is nudged.
-                let w = (EXPANDED.0 * scale).round() as i32;
-                let h_px = (EXPANDED.1 * scale).round() as i32;
+                let w = (expanded.0 * scale).round() as i32;
+                let h_px = (expanded.1 * scale).round() as i32;
                 PxRect::new(screen.x + (screen.w - w) / 2, screen.y, w, h_px)
             }
             None => PxRect::new(0, 0, 1, 1),
         };
-        Self { scale, window }
+        Self { scale, window, collapsed: config.collapsed(), expanded }
     }
 
     /// Current panel size in logical points.
     pub fn panel_size(&self, openness: f32) -> (f32, f32) {
-        (lerp(COLLAPSED.0, EXPANDED.0, openness), lerp(COLLAPSED.1, EXPANDED.1, openness))
+        (
+            lerp(self.collapsed.0, self.expanded.0, openness),
+            lerp(self.collapsed.1, self.expanded.1, openness),
+        )
     }
 
     /// The panel's rectangle within the window, in logical points. The window is the
@@ -71,7 +74,7 @@ impl Geometry {
     /// the top.
     pub fn panel_rect(&self, openness: f32) -> egui::Rect {
         let (w, h) = self.panel_size(openness);
-        let x0 = (EXPANDED.0 - w) * 0.5;
+        let x0 = (self.expanded.0 - w) * 0.5;
         egui::Rect::from_min_size(egui::Pos2::new(x0, 0.0), egui::Vec2::new(w, h))
     }
 
@@ -80,7 +83,7 @@ impl Geometry {
         let (w, h) = self.panel_size(openness);
         let wp = (w * self.scale).round() as i32;
         let hp = (h * self.scale).round() as i32;
-        let x = ((EXPANDED.0 * self.scale).round() as i32 - wp) / 2;
+        let x = ((self.expanded.0 * self.scale).round() as i32 - wp) / 2;
         PxRect::new(x, 0, wp, hp)
     }
 
@@ -113,10 +116,15 @@ impl Geometry {
 mod tests {
     use super::*;
 
+    const COLLAPSED: (f32, f32) = (190.0, 32.0);
+    const EXPANDED: (f32, f32) = (520.0, 184.0);
+
     fn geo(scale: f32) -> Geometry {
         Geometry {
             scale,
             window: PxRect::new(100, 0, (EXPANDED.0 * scale) as i32, (EXPANDED.1 * scale) as i32),
+            collapsed: COLLAPSED,
+            expanded: EXPANDED,
         }
     }
 

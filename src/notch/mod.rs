@@ -12,5 +12,3 @@ mod paint;
 
 #[cfg(windows)]
 pub use app::NotchApp;
-
-pub use layout::EXPANDED;

@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod anim;
+mod config;
 mod lyrics;
 mod media;
 mod platform;
@@ -14,20 +15,22 @@ mod tray;
 #[cfg(windows)]
 fn main() -> eframe::Result<()> {
     use egui::ViewportBuilder;
-    use notch::EXPANDED;
 
     // The window must be positioned before it is shown, or it appears centred and jumps
     // to the top edge on the first frame. Monitor size comes straight from Win32 since
     // there is no window yet to ask about.
+    let config = config::Config::load();
+    let expanded = config.expanded();
+
     let screen = platform::primary_screen();
     let scale = platform::system_scale();
     let logical_w = screen.w as f32 / scale;
-    let x = ((logical_w - EXPANDED.0) * 0.5).max(0.0);
+    let x = ((logical_w - expanded.0) * 0.5).max(0.0);
 
     let viewport = ViewportBuilder::default()
         .with_title("Notchify")
-        .with_inner_size([EXPANDED.0, EXPANDED.1])
-        .with_min_inner_size([EXPANDED.0, EXPANDED.1])
+        .with_inner_size([expanded.0, expanded.1])
+        .with_min_inner_size([expanded.0, expanded.1])
         .with_position([x, 0.0])
         .with_decorations(false)
         .with_transparent(true)
@@ -44,7 +47,11 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
 
-    eframe::run_native("Notchify", options, Box::new(|cc| Ok(Box::new(notch::NotchApp::new(cc)))))
+    eframe::run_native(
+        "Notchify",
+        options,
+        Box::new(move |cc| Ok(Box::new(notch::NotchApp::new(cc, config)))),
+    )
 }
 
 #[cfg(not(windows))]

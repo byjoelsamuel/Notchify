@@ -6,6 +6,7 @@ use egui::Context;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use crate::anim::Spring;
+use crate::config::Config;
 use crate::lyrics::fetch::LyricsBridge;
 use crate::lyrics::lrclib::{LyricsState, Song};
 use crate::media::{Command, MediaBridge, Snapshot, Track};
@@ -13,19 +14,9 @@ use crate::notch::layout::Geometry;
 use crate::notch::paint;
 use crate::platform;
 
-/// Tint applied to the acrylic, 0xAARRGGBB. Mostly alpha: the blur does the work, and
-/// a heavy tint makes the panel look like a flat grey box instead of glass.
-const ACRYLIC_TINT: u32 = 0x6618_181C;
-
-/// How far outside the collapsed pill the cursor still counts as "reaching for it".
-/// Without a little slack the panel is fiddly to open on a high-DPI display.
-const HOVER_SLACK: f32 = 6.0;
-
-/// Extra slack once open, so the panel does not snap shut the moment the cursor
-/// wanders a pixel past the edge on its way to a button.
-const LEAVE_SLACK: f32 = 24.0;
-
 pub struct NotchApp {
+    config: Config,
+
     media: MediaBridge,
     lyrics_bridge: LyricsBridge,
 
@@ -53,18 +44,19 @@ pub struct NotchApp {
 }
 
 impl NotchApp {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, config: Config) -> Self {
         paint::install_fonts(&cc.egui_ctx);
 
         Self {
+            pinned: config.start_pinned,
+            geo: Geometry::for_window(&cc.egui_ctx, None, &config),
+            config,
             // A missing tray is survivable — the notch still works, it just cannot be
             // quit from the tray — so this is an Option rather than a hard failure.
             tray: crate::tray::Tray::new(),
-            geo: Geometry::for_window(&cc.egui_ctx, None),
             media: MediaBridge::spawn(),
             lyrics_bridge: LyricsBridge::spawn(),
             open: Spring::with_constants(0.0, 210.0, 28.0),
-            pinned: false,
             hwnd: None,
             last_region: None,
             acrylic_ok: false,
@@ -87,7 +79,7 @@ impl NotchApp {
 
         let hwnd = w.hwnd.get();
         platform::make_overlay_window(hwnd);
-        self.acrylic_ok = platform::apply_acrylic(hwnd, ACRYLIC_TINT);
+        self.acrylic_ok = platform::apply_acrylic(hwnd, self.config.acrylic_tint);
         self.hwnd = Some(hwnd);
     }
 
@@ -104,7 +96,7 @@ impl NotchApp {
             return false;
         };
         let expanded_now = self.open.value > 0.02;
-        let slack = if expanded_now { LEAVE_SLACK } else { HOVER_SLACK };
+        let slack = if expanded_now { self.config.leave_slack } else { self.config.hover_slack };
         geo.hot_zone(self.open.value, slack).contains(cx as f32, cy as f32)
     }
 
@@ -126,6 +118,11 @@ impl NotchApp {
     }
 
     fn refresh_lyrics(&mut self) {
+        if !self.config.show_lyrics {
+            self.lyrics = LyricsState::None;
+            self.lyrics_for = None;
+            return;
+        }
         let Some(track) = self.snapshot.track.clone() else {
             self.lyrics = LyricsState::None;
             self.lyrics_for = None;
@@ -203,7 +200,7 @@ impl eframe::App for NotchApp {
         self.refresh_media();
         self.refresh_lyrics();
 
-        self.geo = Geometry::for_window(ctx, self.hwnd);
+        self.geo = Geometry::for_window(ctx, self.hwnd, &self.config);
         let geo = Geometry { ..self.geo };
 
         self.open.set_target(if self.wants_open(&geo) { 1.0 } else { 0.0 });
@@ -251,10 +248,20 @@ impl NotchApp {
 
     pub(crate) fn toggle_pin(&mut self) {
         self.pinned = !self.pinned;
+        // Remember the pin, so a panel left open comes back open. Save failures are
+        // ignored: losing a preference is not worth interrupting the UI over.
+        if self.config.start_pinned != self.pinned {
+            self.config.start_pinned = self.pinned;
+            let _ = self.config.save();
+        }
     }
 
     pub(crate) fn acrylic_ok(&self) -> bool {
         self.acrylic_ok
+    }
+
+    pub(crate) fn config(&self) -> &Config {
+        &self.config
     }
 }
 
