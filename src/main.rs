@@ -7,6 +7,7 @@ mod config;
 mod lyrics;
 mod media;
 mod platform;
+mod system;
 
 mod notch;
 #[cfg(windows)]

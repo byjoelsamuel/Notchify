@@ -19,6 +19,7 @@ const TEXT: Color32 = Color32::from_rgb(0xF2, 0xF2, 0xF5);
 const TEXT_DIM: Color32 = Color32::from_rgb(0x9A, 0x9A, 0xA4);
 const TEXT_FAINT: Color32 = Color32::from_rgb(0x66, 0x66, 0x70);
 const ACCENT: Color32 = Color32::from_rgb(0x7A, 0xA2, 0xF7);
+const WARN: Color32 = Color32::from_rgb(0xE0, 0x7A, 0x5F);
 
 /// Loads Segoe UI when it is there, so the panel matches the rest of the desktop.
 /// egui's bundled font is perfectly readable but visibly not a Windows font.
@@ -122,6 +123,22 @@ fn draw_collapsed(ui: &Ui, panel: Rect, alpha: f32, app: &NotchApp) {
         let dot = panel.center() - Vec2::new(34.0, 0.0);
         painter.circle_filled(dot, 3.0, fade(ACCENT, alpha));
     }
+
+    // Battery on the right of the pill, but only on a pill wide enough that it cannot
+    // collide with the clock.
+    let battery = app.system_state().battery;
+    if panel.width() >= 140.0 {
+        if let Some(label) = battery.label() {
+            let colour = if battery.is_low() { WARN } else { TEXT_DIM };
+            painter.text(
+                egui::pos2(panel.right() - 10.0, panel.center().y),
+                Align2::RIGHT_CENTER,
+                label,
+                FontId::proportional(10.0),
+                fade(colour, alpha),
+            );
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -154,6 +171,8 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     if pin_resp.clicked() {
         app.toggle_pin();
     }
+
+    draw_status(ui, panel, inner, alpha, app);
 
     if !has_media {
         draw_clock_face(ui, inner, alpha, app.config());
@@ -214,6 +233,85 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     }
 
     action
+}
+
+/// Battery, network and, briefly after a scroll, volume. Drawn along the top of the
+/// panel to the left of the pin, where there is nothing else competing for the space.
+fn draw_status(ui: &Ui, clip: Rect, inner: Rect, alpha: f32, app: &NotchApp) {
+    let painter = ui.painter_at(clip);
+    let state = app.system_state();
+    let mut x = inner.max.x - 26.0;
+    let y = inner.min.y + 7.0;
+
+    if let Some(label) = state.battery.label() {
+        let colour = if state.battery.is_low() { WARN } else { TEXT_DIM };
+        let galley = painter.text(
+            egui::pos2(x, y),
+            Align2::RIGHT_CENTER,
+            label,
+            FontId::proportional(11.0),
+            fade(colour, alpha),
+        );
+        x -= galley.width() + 10.0;
+    }
+
+    let net = &state.network;
+    if net.kind != crate::system::NetworkKind::None {
+        // Dim when there is a link but no route out, which is what a captive portal
+        // looks like from here.
+        let colour = if net.online { TEXT_DIM } else { WARN };
+        let label = ellipsize(&net.short_label(), 18);
+        let galley = painter.text(
+            egui::pos2(x, y),
+            Align2::RIGHT_CENTER,
+            label,
+            FontId::proportional(11.0),
+            fade(colour, alpha),
+        );
+        x -= galley.width() + 6.0;
+
+        if let Some(bars) = net.bars {
+            draw_signal_bars(&painter, egui::pos2(x, y), bars, alpha, colour);
+            x -= 18.0;
+        }
+    }
+
+    if app.volume_visible() {
+        let width = 54.0;
+        let bar = Rect::from_min_size(egui::pos2(x - width, y - 2.0), Vec2::new(width, 4.0));
+        painter.rect_filled(bar, CornerRadius::same(2), fade(TEXT_FAINT, alpha * 0.6));
+        let level = if state.volume.muted { 0.0 } else { state.volume.level.clamp(0.0, 1.0) };
+        if level > 0.0 {
+            let filled = Rect::from_min_size(bar.min, Vec2::new(bar.width() * level, bar.height()));
+            painter.rect_filled(filled, CornerRadius::same(2), fade(ACCENT, alpha));
+        }
+    }
+}
+
+/// Five ascending bars, the filled ones in `colour`.
+fn draw_signal_bars(
+    painter: &egui::Painter,
+    right_centre: egui::Pos2,
+    bars: u8,
+    alpha: f32,
+    colour: Color32,
+) {
+    const COUNT: u8 = 5;
+    let width = 2.0;
+    let gap = 1.5;
+    for i in 0..COUNT {
+        let h = 2.0 + f32::from(i) * 1.6;
+        let x = right_centre.x - f32::from(COUNT - i) * (width + gap);
+        let rect =
+            Rect::from_min_size(egui::pos2(x, right_centre.y + 4.0 - h), Vec2::new(width, h));
+        let lit = i < bars.min(COUNT);
+        let c = if lit { colour } else { TEXT_FAINT };
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(1),
+            fade(c, if lit { alpha } else { alpha * 0.5 }),
+        );
+    }
 }
 
 fn draw_clock_face(ui: &Ui, inner: Rect, alpha: f32, config: &crate::config::Config) {

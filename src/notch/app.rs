@@ -13,12 +13,14 @@ use crate::media::{Command, MediaBridge, Snapshot, Track};
 use crate::notch::layout::Geometry;
 use crate::notch::paint;
 use crate::platform;
+use crate::system::{ScrollSteps, SystemBridge, SystemCommand, SystemState};
 
 pub struct NotchApp {
     config: Config,
 
     media: MediaBridge,
     lyrics_bridge: LyricsBridge,
+    system: SystemBridge,
 
     /// 0 collapsed, 1 fully expanded. One spring drives both axes so the panel grows as
     /// a single object rather than two independently-timed edges.
@@ -42,6 +44,12 @@ pub struct NotchApp {
     /// re-uploads the cover on every frame it paints.
     art_texture: Option<(String, egui::TextureHandle)>,
 
+    system_state: SystemState,
+    /// Scroll over the notch adjusts the volume; this turns pixels into wheel notches.
+    scroll: ScrollSteps,
+    /// The volume readout is transient: shown just after a change, then it goes away.
+    volume_shown_until: Instant,
+
     snapshot: Snapshot,
     /// The song the lyrics in hand belong to, so a track change invalidates them.
     lyrics_for: Option<Track>,
@@ -61,6 +69,10 @@ impl NotchApp {
             tray: crate::tray::Tray::new(),
             media: MediaBridge::spawn(),
             lyrics_bridge: LyricsBridge::spawn(),
+            system: SystemBridge::spawn(),
+            system_state: SystemState::default(),
+            scroll: ScrollSteps::default(),
+            volume_shown_until: Instant::now(),
             open: Spring::with_constants(0.0, 210.0, 28.0),
             hwnd: None,
             last_region: None,
@@ -121,6 +133,55 @@ impl NotchApp {
                 self.lyrics_for = None;
             }
         }
+    }
+
+    fn refresh_system(&mut self) {
+        if let Some(s) = self.system.latest() {
+            self.system_state = s;
+        }
+    }
+
+    /// Scrolling over the notch changes the master volume.
+    ///
+    /// egui only sees the wheel while the cursor is inside the clipped region, which is
+    /// the notch itself, so this needs no hit test of its own.
+    fn handle_scroll(&mut self, ctx: &Context) {
+        // `smooth_scroll_delta` rather than the raw events: egui spreads a wheel notch
+        // over a few frames, and the total still comes to the same distance, which is
+        // all the accumulator cares about.
+        let delta = ctx.input(|i| i.smooth_scroll_delta.y);
+        if delta == 0.0 {
+            return;
+        }
+        let steps = self.scroll.feed(delta);
+        if steps != 0 {
+            self.system.send(SystemCommand::NudgeVolume(steps));
+            // The worker's next poll is up to a second away, so move the local figure
+            // now; otherwise the readout lags visibly behind the wheel.
+            self.system_state.volume.level =
+                crate::system::step_volume(self.system_state.volume.level, steps);
+            if self.system_state.volume.level > 0.0 {
+                self.system_state.volume.muted = false;
+            }
+            self.show_volume();
+            ctx.request_repaint();
+        }
+    }
+
+    /// Middle-click over the notch mutes and unmutes.
+    fn handle_mute_click(&mut self, ctx: &Context) {
+        let clicked = ctx.input(|i| i.pointer.button_clicked(egui::PointerButton::Middle));
+        if !clicked {
+            return;
+        }
+        self.system.send(SystemCommand::ToggleMute);
+        self.system_state.volume.muted = !self.system_state.volume.muted;
+        self.show_volume();
+    }
+
+    /// Reveals the volume readout for a moment.
+    fn show_volume(&mut self) {
+        self.volume_shown_until = Instant::now() + std::time::Duration::from_millis(1400);
     }
 
     fn refresh_lyrics(&mut self) {
@@ -204,7 +265,10 @@ impl eframe::App for NotchApp {
         }
 
         self.refresh_media();
+        self.refresh_system();
         self.refresh_lyrics();
+        self.handle_scroll(ctx);
+        self.handle_mute_click(ctx);
 
         self.geo = Geometry::for_window(ctx, self.hwnd, &self.config);
         let geo = Geometry { ..self.geo };
@@ -260,6 +324,16 @@ impl NotchApp {
             self.config.start_pinned = self.pinned;
             let _ = self.config.save();
         }
+    }
+
+    pub(crate) fn system_state(&self) -> &SystemState {
+        &self.system_state
+    }
+
+    /// Whether the volume readout should be showing, which it does only for a moment
+    /// after the wheel is turned rather than permanently taking up panel width.
+    pub(crate) fn volume_visible(&self) -> bool {
+        Instant::now() < self.volume_shown_until
     }
 
     pub(crate) fn acrylic_ok(&self) -> bool {
