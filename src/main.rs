@@ -9,6 +9,7 @@ mod lyrics;
 mod media;
 mod platform;
 mod system;
+mod timer;
 
 mod notch;
 #[cfg(windows)]

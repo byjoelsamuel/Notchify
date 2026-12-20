@@ -146,6 +146,29 @@ fn body(ui: &mut egui::Ui, config: &mut Config) {
         );
 
         ui.add_space(12.0);
+        ui.heading("Timer");
+        ui.checkbox(&mut config.show_timer, "Show the timer");
+        ui.add_enabled_ui(config.show_timer, |ui| {
+            ui.checkbox(&mut config.stopwatch, "Count up instead of a Pomodoro");
+            ui.add_enabled_ui(!config.stopwatch, |ui| {
+                minutes_row(ui, "Focus", &mut config.work_minutes, 60.0);
+                minutes_row(ui, "Break", &mut config.break_minutes, 30.0);
+                minutes_row(ui, "Long break", &mut config.long_break_minutes, 60.0);
+                ui.horizontal(|ui| {
+                    ui.add(egui::Slider::new(&mut config.cycles_per_long_break, 1..=12));
+                    ui.label("Focus blocks per long break");
+                });
+            });
+            ui.label(
+                egui::RichText::new(
+                    "Click the ring to start or pause. Right-click to skip the phase, \
+                     or to reset it when stopped.",
+                )
+                .weak(),
+            );
+        });
+
+        ui.add_space(12.0);
         ui.heading("Size");
         ui.label(egui::RichText::new("In logical points, before display scaling.").weak());
         size_row(ui, "Collapsed width", &mut config.collapsed_width, config::COLLAPSED_W);
@@ -199,6 +222,13 @@ fn hotkey_row(ui: &mut egui::Ui, config: &mut Config) {
                 .color(Color32::from_rgb(0xE0, 0x7A, 0x5F)),
         );
     }
+}
+
+fn minutes_row(ui: &mut egui::Ui, label: &str, value: &mut f32, max: f32) {
+    ui.horizontal(|ui| {
+        ui.add(egui::Slider::new(value, 1.0..=max).fixed_decimals(0).suffix(" min"));
+        ui.label(label);
+    });
 }
 
 fn size_row(ui: &mut egui::Ui, label: &str, value: &mut f32, range: (f32, f32)) {

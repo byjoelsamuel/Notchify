@@ -124,6 +124,19 @@ fn draw_collapsed(ui: &Ui, panel: Rect, alpha: f32, app: &NotchApp) {
         painter.circle_filled(dot, 3.0, fade(ACCENT, alpha));
     }
 
+    // Timer on the left of the pill while it is running or paused mid-phase.
+    let timer = app.timer();
+    if app.config().show_timer && timer.is_active() && panel.width() >= 140.0 {
+        let secs = timer.display_secs(&app.durations()) as u64;
+        painter.text(
+            egui::pos2(panel.left() + 10.0, panel.center().y),
+            Align2::LEFT_CENTER,
+            mmss(secs * 1000),
+            FontId::proportional(10.0),
+            fade(if timer.running { TEXT_DIM } else { TEXT_FAINT }, alpha),
+        );
+    }
+
     // Battery on the right of the pill, but only on a pill wide enough that it cannot
     // collide with the clock.
     let battery = app.system_state().battery;
@@ -155,6 +168,11 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     let has_media = app.snapshot().track.is_some();
     let mut action: Action = None;
 
+    // A header band across the top, holding the timer on the left and the system
+    // readouts on the right. It only costs height when the timer is on.
+    let header_h = if app.config().show_timer { 20.0 } else { 0.0 };
+    let header = Rect::from_min_max(inner.min, egui::pos2(inner.max.x, inner.min.y + header_h));
+
     // Pin, top right. Always available, so the panel can be held open while reading
     // lyrics without keeping the cursor inside it.
     let pin_rect = Rect::from_min_size(
@@ -173,6 +191,12 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     }
 
     draw_status(ui, panel, inner, alpha, app);
+    if header_h > 0.0 {
+        draw_timer(ui, panel, header, alpha, app);
+    }
+
+    // Everything below the header.
+    let inner = Rect::from_min_max(egui::pos2(inner.min.x, inner.min.y + header_h), inner.max);
 
     if !has_media {
         draw_clock_face(ui, inner, alpha, app.config());
@@ -233,6 +257,85 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     }
 
     action
+}
+
+/// The Pomodoro ring and clock, top left of the expanded panel.
+///
+/// Click to start or pause, secondary-click to reset. Two bindings on one small target
+/// rather than a row of buttons: there is no room for a row of buttons, and the panel is
+/// already dense.
+fn draw_timer(ui: &mut Ui, clip: Rect, header: Rect, alpha: f32, app: &mut NotchApp) {
+    let durations = app.durations();
+    let timer = *app.timer();
+
+    let radius = 7.0;
+    let centre = egui::pos2(header.min.x + radius, header.center().y);
+    let hit = Rect::from_min_size(header.min, Vec2::new(96.0, header.height().max(16.0)));
+    let resp = ui.interact(hit, ui.scope_id().with("timer"), Sense::click());
+
+    let painter = ui.painter_at(clip);
+    let idle = !timer.is_active();
+    let ring = if idle {
+        TEXT_FAINT
+    } else if timer.phase.is_break() {
+        ACCENT
+    } else {
+        TEXT
+    };
+
+    painter.circle_stroke(centre, radius, Stroke::new(1.5, fade(TEXT_FAINT, alpha * 0.7)));
+    let progress = timer.progress(&durations);
+    if progress > 0.0 {
+        draw_arc(&painter, centre, radius, progress, fade(ring, alpha));
+    }
+    // A paused timer gets a hollow ring; a running one gets a filled centre, so the
+    // state reads without having to watch the digits change.
+    if timer.running {
+        painter.circle_filled(centre, 2.0, fade(ring, alpha));
+    }
+
+    let label = if idle {
+        "Focus".to_string()
+    } else {
+        format!("{}  {}", mmss(timer.display_secs(&durations) as u64 * 1000), timer.phase.label())
+    };
+    painter.text(
+        egui::pos2(centre.x + radius + 6.0, centre.y),
+        Align2::LEFT_CENTER,
+        label,
+        FontId::proportional(11.0),
+        fade(if idle { TEXT_FAINT } else { TEXT_DIM }, alpha),
+    );
+
+    if resp.clicked() {
+        app.timer_toggle();
+    }
+    if resp.secondary_clicked() {
+        app.timer_secondary();
+    }
+}
+
+/// A stroked arc from twelve o'clock, clockwise, covering `fraction` of the circle.
+///
+/// egui has no arc primitive, so this is a polyline. The segment count scales with the
+/// swept angle, which keeps a nearly-full ring from looking like a polygon without
+/// spending points on a sliver.
+fn draw_arc(
+    painter: &egui::Painter,
+    centre: egui::Pos2,
+    radius: f32,
+    fraction: f32,
+    colour: Color32,
+) {
+    let sweep = fraction.clamp(0.0, 1.0) * std::f32::consts::TAU;
+    let steps = ((sweep / 0.25).ceil() as usize).max(2);
+    let points: Vec<egui::Pos2> = (0..=steps)
+        .map(|i| {
+            let a = -std::f32::consts::FRAC_PI_2 + sweep * (i as f32 / steps as f32);
+            egui::pos2(centre.x + radius * a.cos(), centre.y + radius * a.sin())
+        })
+        .collect();
+    painter.add(egui::Shape::line(points, Stroke::new(1.8, colour)));
 }
 
 /// Battery, network and, briefly after a scroll, volume. Drawn along the top of the

@@ -46,6 +46,16 @@ pub struct Config {
     pub show_album_art: bool,
     /// Tint the panel from the album art's dominant colour.
     pub tint_from_art: bool,
+    pub show_timer: bool,
+    /// Count up with no phases instead of running a Pomodoro.
+    pub stopwatch: bool,
+
+    // Pomodoro, in minutes
+    pub work_minutes: f32,
+    pub break_minutes: f32,
+    pub long_break_minutes: f32,
+    /// Work phases between long breaks.
+    pub cycles_per_long_break: u32,
 
     // Geometry, in logical points
     pub collapsed_width: f32,
@@ -73,6 +83,12 @@ impl Default for Config {
             show_lyrics: true,
             show_album_art: true,
             tint_from_art: true,
+            show_timer: true,
+            stopwatch: false,
+            work_minutes: 25.0,
+            break_minutes: 5.0,
+            long_break_minutes: 15.0,
+            cycles_per_long_break: 4,
             collapsed_width: 190.0,
             collapsed_height: 32.0,
             expanded_width: 520.0,
@@ -139,6 +155,24 @@ impl Config {
         }
 
         self
+    }
+
+    pub fn timer_mode(&self) -> crate::timer::Mode {
+        if self.stopwatch {
+            crate::timer::Mode::Stopwatch
+        } else {
+            crate::timer::Mode::Pomodoro
+        }
+    }
+
+    /// Pomodoro phase lengths, converted from the minutes the file stores.
+    pub fn durations(&self) -> crate::timer::Durations {
+        crate::timer::Durations {
+            work: f64::from(self.work_minutes) * 60.0,
+            short_break: f64::from(self.break_minutes) * 60.0,
+            long_break: f64::from(self.long_break_minutes) * 60.0,
+            cycles: self.cycles_per_long_break,
+        }
     }
 
     /// The parsed hotkey, or None when it is unset or unparseable.
@@ -241,6 +275,15 @@ pub fn tint_from_rgba(rgba: [u8; 4]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_default_durations_are_a_standard_pomodoro() {
+        let d = Config::default().durations();
+        assert_eq!(d.work, 25.0 * 60.0);
+        assert_eq!(d.short_break, 5.0 * 60.0);
+        assert_eq!(d.long_break, 15.0 * 60.0);
+        assert_eq!(d.cycles, 4);
+    }
 
     #[test]
     fn the_default_hotkey_parses() {

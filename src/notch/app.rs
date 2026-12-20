@@ -16,6 +16,7 @@ use crate::notch::paint;
 use crate::notch::settings::Settings;
 use crate::platform::{self, PxRect};
 use crate::system::{ScrollSteps, SystemBridge, SystemCommand, SystemState};
+use crate::timer::{Durations, Timer};
 
 pub struct NotchApp {
     config: Config,
@@ -60,6 +61,8 @@ pub struct NotchApp {
     /// The volume readout is transient: shown just after a change, then it goes away.
     volume_shown_until: Instant,
 
+    timer: Timer,
+
     snapshot: Snapshot,
     /// The song the lyrics in hand belong to, so a track change invalidates them.
     lyrics_for: Option<Track>,
@@ -72,6 +75,7 @@ impl NotchApp {
         // Started before the config is moved into the struct, since the registration
         // needs the parsed combination.
         let hotkey = HotkeyBridge::spawn(config.hotkey());
+        let timer = Timer::new(config.timer_mode());
 
         Self {
             pinned: config.start_pinned,
@@ -91,6 +95,7 @@ impl NotchApp {
             system_state: SystemState::default(),
             scroll: ScrollSteps::default(),
             volume_shown_until: Instant::now(),
+            timer,
             open: Spring::with_constants(0.0, 210.0, 28.0),
             hwnd: None,
             last_region: None,
@@ -263,6 +268,9 @@ impl NotchApp {
         if hotkey_changed {
             self.hotkey.set(self.config.hotkey());
         }
+        // A no-op when the mode has not changed, and a full reset when it has, since a
+        // count-up reading left over from a countdown would be nonsense.
+        self.timer.set_mode(self.config.timer_mode());
         // Geometry is recomputed every frame, but the region is only pushed when the
         // rectangle changes, so a size edit needs the cache invalidated to take effect.
         self.last_region = None;
@@ -358,6 +366,10 @@ impl eframe::App for NotchApp {
         }
         self.pump_settings(ctx);
 
+        // The timer takes the same delta as the springs. A dropped frame or a long idle
+        // costs it nothing, which is the whole reason it is driven this way.
+        self.timer.advance(f64::from(dt_ms) / 1000.0, &self.config.durations());
+
         self.refresh_media();
         self.refresh_system();
         self.refresh_lyrics();
@@ -441,6 +453,28 @@ impl NotchApp {
     /// after the wheel is turned rather than permanently taking up panel width.
     pub(crate) fn volume_visible(&self) -> bool {
         Instant::now() < self.volume_shown_until
+    }
+
+    pub(crate) fn timer(&self) -> &Timer {
+        &self.timer
+    }
+
+    pub(crate) fn durations(&self) -> Durations {
+        self.config.durations()
+    }
+
+    pub(crate) fn timer_toggle(&mut self) {
+        self.timer.toggle();
+    }
+
+    /// Secondary click: skip to the next phase while running, reset while stopped.
+    pub(crate) fn timer_secondary(&mut self) {
+        if self.timer.running {
+            let durations = self.config.durations();
+            self.timer.skip(&durations);
+        } else {
+            self.timer.reset();
+        }
     }
 
     pub(crate) fn acrylic_ok(&self) -> bool {
