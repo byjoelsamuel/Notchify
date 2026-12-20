@@ -136,6 +136,10 @@ fn apply(session: &Session, cmd: Command) {
         Command::TogglePlayPause => session.TryTogglePlayPauseAsync().map(|op| op.join()),
         Command::Next => session.TrySkipNextAsync().map(|op| op.join()),
         Command::Previous => session.TrySkipPreviousAsync().map(|op| op.join()),
+        // The API takes 100ns ticks, not milliseconds.
+        Command::SeekTo(ms) => {
+            session.TryChangePlaybackPositionAsync(ms as i64 * TICKS_PER_MS).map(|op| op.join())
+        }
     };
 }
 

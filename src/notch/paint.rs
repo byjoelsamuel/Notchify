@@ -204,7 +204,9 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
 
     // Progress and controls along the bottom.
     let bar_y = inner.max.y - 30.0;
-    draw_progress(ui, panel, inner, bar_y, alpha, &snap);
+    if let Some(cmd) = draw_progress(ui, panel, inner, bar_y, alpha, &snap) {
+        action = Some(cmd);
+    }
 
     let controls_y = inner.max.y - 12.0;
     if let Some(cmd) = draw_controls(ui, panel, inner, controls_y, alpha, &snap) {
@@ -274,13 +276,23 @@ fn draw_lyrics(ui: &Ui, clip: Rect, rect: Rect, alpha: f32, app: &NotchApp, posi
 }
 
 fn draw_progress(
-    ui: &Ui,
+    ui: &mut Ui,
     clip: Rect,
     inner: Rect,
     y: f32,
     alpha: f32,
     snap: &crate::media::Snapshot,
-) {
+) -> Option<Command> {
+    let duration_for_seek = snap.track.as_ref().map(|t| t.duration_secs).unwrap_or(0);
+
+    // The clickable strip is taller than the drawn bar: a 3px target is unusable, and
+    // the surrounding space is empty anyway.
+    let hit = Rect::from_min_size(
+        Vec2::new(inner.min.x, y - 7.0).to_pos2(),
+        Vec2::new(inner.width(), 17.0),
+    );
+    let resp = ui.interact(hit, ui.scope_id().with("seek"), Sense::click_and_drag());
+
     let painter = ui.painter_at(clip);
     let duration = snap.track.as_ref().map(|t| t.duration_secs).unwrap_or(0);
     let frac = if duration > 0 {
@@ -318,6 +330,15 @@ fn draw_progress(
             fade(TEXT_FAINT, alpha),
         );
     }
+
+    // Seek on release rather than continuously: every drag frame would otherwise send a
+    // request the player has to service.
+    if resp.drag_stopped() || resp.clicked() {
+        let pos = resp.interact_pointer_pos()?;
+        let fraction = (pos.x - track_rect.min.x) / track_rect.width().max(1.0);
+        return crate::media::seek_target_ms(fraction, duration_for_seek).map(Command::SeekTo);
+    }
+    None
 }
 
 fn draw_controls(
@@ -364,6 +385,8 @@ fn draw_controls(
                     icons::play(&painter, rect, color)
                 }
             }
+            // Not a button; seeking is driven by the progress bar.
+            Command::SeekTo(_) => {}
         }
 
         if enabled && resp.clicked() {

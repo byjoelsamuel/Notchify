@@ -101,6 +101,21 @@ pub enum Command {
     TogglePlayPause,
     Next,
     Previous,
+    /// Jump to a position in the current track, in milliseconds.
+    SeekTo(u64),
+}
+
+/// Converts a click on the progress bar into a position.
+///
+/// `fraction` is where along the bar the click landed. Out-of-range values are clamped
+/// rather than rejected: a drag can run past either end of the bar, and refusing those
+/// would make the last pixel of a track unseekable.
+pub fn seek_target_ms(fraction: f32, duration_secs: u64) -> Option<u64> {
+    if duration_secs == 0 || !fraction.is_finite() {
+        return None;
+    }
+    let f = fraction.clamp(0.0, 1.0);
+    Some((f as f64 * duration_secs as f64 * 1000.0).round() as u64)
 }
 
 #[cfg(test)]
@@ -115,6 +130,32 @@ mod tests {
             album: String::new(),
             duration_secs: secs,
         }
+    }
+
+    #[test]
+    fn seeking_maps_the_bar_to_a_position() {
+        assert_eq!(seek_target_ms(0.0, 200), Some(0));
+        assert_eq!(seek_target_ms(0.5, 200), Some(100_000));
+        assert_eq!(seek_target_ms(1.0, 200), Some(200_000));
+    }
+
+    #[test]
+    fn seeking_clamps_a_drag_past_the_ends() {
+        // A drag can leave the bar on either side; the ends must stay reachable.
+        assert_eq!(seek_target_ms(-0.3, 200), Some(0));
+        assert_eq!(seek_target_ms(1.4, 200), Some(200_000));
+    }
+
+    #[test]
+    fn seeking_a_track_with_no_duration_is_refused() {
+        // Live streams report no duration, and there is nothing to seek within.
+        assert_eq!(seek_target_ms(0.5, 0), None);
+    }
+
+    #[test]
+    fn seeking_rejects_a_non_finite_fraction() {
+        assert_eq!(seek_target_ms(f32::NAN, 200), None);
+        assert_eq!(seek_target_ms(f32::INFINITY, 200), None);
     }
 
     #[test]
