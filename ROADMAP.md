@@ -41,6 +41,39 @@ lyrics, screen capture, the Teleprompter, and moving lyrics in Kinetic/Poster/St
 styles. The Dock comes as a floating magnifying Dock or a taskbar style, and can hide the
 Windows taskbar and restore it on exit.
 
+## Nusa (the successor to Aya Notch)
+
+Aya Notch has become **Nusa** at [nusalabs.app](https://nusalabs.app), currently 1.3.4.
+Its feature list below is taken from its own published website — the free/Pro split is
+stated there, which makes it the clearest statement of what the product does.
+
+**Free:** the notch itself, music and lyrics, worldwide prayer times, Smart OCR, and a
+day/agenda view.
+
+**Pro** (one-time purchase, two PCs per key, works offline): Ask Nusa, Translate, quick
+maths and currency conversion, Google Calendar, widgets and weather, and the Glass and
+Floating window styles.
+
+Mapped onto the tiers below: music, lyrics and the clock already exist in v0.1.0.
+Widgets and the quick panel are Tier 3. The timer and clipboard are Tier 3 and cheap.
+Smart OCR is new to this list and is a reasonable Tier 3 addition — Windows ships
+`Windows.Media.Ocr`, so it is a screen-region capture plus one WinRT call, with no model
+to bundle. Ask Nusa, Translate, Calendar and prayer times stay out, per the README.
+
+### What is not on the table
+
+Nusa and Aya are closed source and commercially licensed, so none of this comes from
+decompiling them, and no code here is derived from reading their internals. Features,
+behaviour and UI concepts are not copyrightable and reimplementing them independently is
+fine; their compiled code, its structure and its assets are, and their licence terms
+almost certainly forbid reverse engineering outright. Keeping to observable behaviour is
+also what keeps the README's "no code was taken from either" accurate, which is the
+project's actual protection.
+
+The same goes for `rama2555/nusa`: it is the product's marketing site, carries no
+application source, and has no LICENCE file — so its HTML, CSS and artwork are all
+rights reserved. Useful as a specification, not as a source.
+
 ## Tier 1 — finish what v0.1.0 started
 
 These make the existing notch good rather than merely working. All are small, and none
@@ -86,6 +119,7 @@ Ordered by value for the effort, not by how impressive they sound.
 | | **Desktop widgets** | Clock, weather, notes, music as separate always-on-top windows on the desktop layer (`WS_EX_NOACTIVATE`, pinned below maximised windows). | L |
 | | **Spotlight launcher** | Enumerate Start Menu `.lnk` files, fuzzy match, plus an expression evaluator. A self-contained project that does not touch the notch. | L |
 | | **File shelf** | Drag files onto the notch and back out. Needs OLE `IDropTarget` and `DoDragDrop`, which is the most awkward COM work on this list from Rust. | L |
+| | **Screen-region OCR** | `Windows.Media.Ocr` is built into Windows, so there is no model to ship: capture a region with `BitBlt`, hand it to `OcrEngine`, copy the text out. Nusa gates this behind Pro; it is a couple of hundred lines here. | M |
 
 ## Tier 4 — deliberately not
 
@@ -112,3 +146,4 @@ transfer. Three more worth ruling out explicitly, since both of the others ship 
 - [V-Notch](https://github.com/w0otdev/V-Notch) — README, usage table, locale key names
 - [Aya Notch](https://ayasa.id/notch/) and its
   [Microsoft Store listing](https://apps.microsoft.com/detail/9nvmcg7kz5j2)
+- [Nusa](https://nusalabs.app) — its own feature, Pro and changelog pages
