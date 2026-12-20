@@ -28,8 +28,14 @@ pub fn system_scale() -> f32 {
     1.0
 }
 
-pub fn screen_for_window(_hwnd: isize) -> PxRect {
-    primary_screen()
+pub fn round_window_corners(_hwnd: isize) {}
+
+pub fn monitors() -> Vec<PxRect> {
+    vec![primary_screen()]
 }
 
-pub fn round_window_corners(_hwnd: isize) {}
+pub fn window_rect(_hwnd: isize) -> Option<PxRect> {
+    None
+}
+
+pub fn set_window_rect(_hwnd: isize, _r: PxRect) {}

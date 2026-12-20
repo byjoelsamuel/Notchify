@@ -4,19 +4,20 @@ use std::ffi::c_void;
 
 use windows::core::{s, BOOL};
 use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
 use windows::Win32::Graphics::Gdi::{
-    CreateRoundRectRgn, DeleteObject, GetMonitorInfoW, MonitorFromWindow, SetWindowRgn, HRGN,
-    MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
+    CreateRoundRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW, SetWindowRgn, HDC,
+    HMONITOR, HRGN, MONITORINFO,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
 use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos,
-    GWL_EXSTYLE, HWND_TOPMOST, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, SetWindowLongPtrW,
+    SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 
 use super::PxRect;
@@ -190,23 +191,6 @@ pub fn set_topmost(hwnd: isize) {
 // Geometry and input
 // ---------------------------------------------------------------------------
 
-/// The full bounds of the monitor the window is on, in physical pixels. The notch sits
-/// against the physical top edge, so this is the monitor rectangle and not the work
-/// area, which excludes the taskbar.
-pub fn screen_for_window(hwnd: isize) -> PxRect {
-    unsafe {
-        let monitor = MonitorFromWindow(as_hwnd(hwnd), MONITOR_DEFAULTTOPRIMARY);
-        let mut info =
-            MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-        if GetMonitorInfoW(monitor, &mut info).as_bool() {
-            let m = info.rcMonitor;
-            PxRect::new(m.left, m.top, m.right - m.left, m.bottom - m.top)
-        } else {
-            PxRect::new(0, 0, 1920, 1080)
-        }
-    }
-}
-
 /// Cursor position in physical screen pixels.
 ///
 /// The notch needs this because the window only receives mouse messages inside its
@@ -235,4 +219,71 @@ pub fn primary_screen() -> PxRect {
 /// itself once the window exists.
 pub fn system_scale() -> f32 {
     unsafe { GetDpiForSystem() as f32 / 96.0 }
+}
+
+/// Every attached monitor's bounds, in physical pixels.
+pub fn monitors() -> Vec<PxRect> {
+    let mut found: Vec<PxRect> = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(
+            None,
+            None,
+            Some(collect_monitor),
+            LPARAM(&mut found as *mut Vec<PxRect> as isize),
+        );
+    }
+    if found.is_empty() {
+        found.push(primary_screen());
+    }
+    found
+}
+
+/// `EnumDisplayMonitors` callback. The `LPARAM` is the `Vec` this enumeration was
+/// started with, and nothing else holds a reference to it for the duration.
+unsafe extern "system" fn collect_monitor(
+    monitor: HMONITOR,
+    _dc: HDC,
+    _rect: *mut RECT,
+    data: LPARAM,
+) -> BOOL {
+    if let Some(bounds) = unsafe { monitor_bounds(monitor) } {
+        let out = unsafe { &mut *(data.0 as *mut Vec<PxRect>) };
+        out.push(bounds);
+    }
+    true.into()
+}
+
+/// # Safety
+/// `monitor` must be a live monitor handle.
+unsafe fn monitor_bounds(monitor: HMONITOR) -> Option<PxRect> {
+    unsafe {
+        let mut info =
+            MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+            return None;
+        }
+        let m = info.rcMonitor;
+        Some(PxRect::new(m.left, m.top, m.right - m.left, m.bottom - m.top))
+    }
+}
+
+/// The window's current outer rectangle in physical screen pixels.
+pub fn window_rect(hwnd: isize) -> Option<PxRect> {
+    unsafe {
+        let mut r = RECT::default();
+        GetWindowRect(as_hwnd(hwnd), &mut r).ok()?;
+        Some(PxRect::new(r.left, r.top, r.right - r.left, r.bottom - r.top))
+    }
+}
+
+/// Moves and resizes the window without touching its Z-order or activating it.
+///
+/// Both at once: crossing to a monitor at a different scale changes the physical size
+/// the overlay needs as well as where it sits, and doing them in two calls shows a
+/// frame at the wrong size in between.
+pub fn set_window_rect(hwnd: isize, r: PxRect) {
+    unsafe {
+        let _ =
+            SetWindowPos(as_hwnd(hwnd), None, r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_NOZORDER);
+    }
 }

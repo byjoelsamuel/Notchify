@@ -6,13 +6,13 @@ use egui::Context;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use crate::anim::Spring;
-use crate::config::Config;
+use crate::config::{Config, MonitorChoice};
 use crate::lyrics::fetch::LyricsBridge;
 use crate::lyrics::lrclib::{LyricsState, Song};
 use crate::media::{Command, MediaBridge, Snapshot, Track};
 use crate::notch::layout::Geometry;
 use crate::notch::paint;
-use crate::platform;
+use crate::platform::{self, PxRect};
 use crate::system::{ScrollSteps, SystemBridge, SystemCommand, SystemState};
 
 pub struct NotchApp {
@@ -39,6 +39,12 @@ pub struct NotchApp {
     tray: Option<crate::tray::Tray>,
     geo: Geometry,
 
+    /// Every attached monitor, rescanned periodically rather than per frame.
+    monitors: Vec<PxRect>,
+    last_monitor_scan: Instant,
+    /// The monitor the overlay is currently on. Re-chosen only while collapsed.
+    screen: PxRect,
+
     /// The uploaded cover and the art identity it was built from. egui's `load_texture`
     /// allocates on every call rather than caching by name, so without this the overlay
     /// re-uploads the cover on every frame it paints.
@@ -62,7 +68,10 @@ impl NotchApp {
 
         Self {
             pinned: config.start_pinned,
-            geo: Geometry::for_window(&cc.egui_ctx, None, &config),
+            geo: Geometry::for_screen(&cc.egui_ctx, platform::primary_screen(), &config),
+            monitors: platform::monitors(),
+            last_monitor_scan: Instant::now(),
+            screen: platform::primary_screen(),
             config,
             // A missing tray is survivable — the notch still works, it just cannot be
             // quit from the tray — so this is an Option rather than a hard failure.
@@ -215,6 +224,34 @@ impl NotchApp {
         self.lyrics_for = Some(track);
     }
 
+    /// The monitor the overlay belongs on, per the configured preference.
+    fn target_screen(&self) -> PxRect {
+        match self.config.monitor {
+            MonitorChoice::Primary => platform::primary_screen(),
+            MonitorChoice::Cursor => platform::cursor_pos()
+                .and_then(|(x, y)| platform::monitor_containing(&self.monitors, x, y))
+                // The cursor sits outside every monitor rectangle for a frame or two
+                // during a resolution change. Staying put beats jumping to the primary
+                // and back.
+                .unwrap_or(self.screen),
+        }
+    }
+
+    /// Keeps the real window where the geometry says it should be.
+    ///
+    /// Both position and size, in one call: crossing to a display at a different scale
+    /// changes how many physical pixels the panel needs as well as where it sits.
+    fn sync_window_rect(&mut self, geo: &Geometry) {
+        let Some(hwnd) = self.hwnd else { return };
+        let Some(actual) = platform::window_rect(hwnd) else { return };
+        if !actual.differs_from(geo.window) {
+            return;
+        }
+        platform::set_window_rect(hwnd, geo.window);
+        // The region is relative to the window, so it has to be reapplied after a move.
+        self.last_region = None;
+    }
+
     /// Pushes the current shape to the window region, skipping the call when the
     /// rounded-to-pixel rectangle has not moved.
     fn sync_region(&mut self, geo: &Geometry) {
@@ -270,11 +307,24 @@ impl eframe::App for NotchApp {
         self.handle_scroll(ctx);
         self.handle_mute_click(ctx);
 
-        self.geo = Geometry::for_window(ctx, self.hwnd, &self.config);
+        // Display changes are not watched for, so the monitor list is rescanned on the
+        // same slow cadence as the topmost re-assert.
+        if self.last_monitor_scan.elapsed().as_secs() >= 2 {
+            self.monitors = platform::monitors();
+            self.last_monitor_scan = now;
+        }
+        // Only while the panel is shut: moving an open panel to another monitor mid-hover
+        // would yank it out from under the cursor.
+        if self.open.value <= 0.02 {
+            self.screen = self.target_screen();
+        }
+
+        self.geo = Geometry::for_screen(ctx, self.screen, &self.config);
         let geo = Geometry { ..self.geo };
 
         self.open.set_target(if self.wants_open(&geo) { 1.0 } else { 0.0 });
         self.open.step(dt_ms);
+        self.sync_window_rect(&geo);
         self.sync_region(&geo);
 
         // Repaint while anything is moving, a few times a second while a song plays so

@@ -6,7 +6,7 @@
 use egui::Context;
 
 use crate::config::Config;
-use crate::platform::{self, PxRect};
+use crate::platform::PxRect;
 
 const CORNER_COLLAPSED: f32 = 14.0;
 const CORNER_EXPANDED: f32 = 22.0;
@@ -44,20 +44,21 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 impl Geometry {
-    pub fn for_window(ctx: &Context, hwnd: Option<isize>, config: &Config) -> Self {
+    /// Geometry for the overlay on a given monitor.
+    ///
+    /// The monitor is passed in rather than queried here so this stays portable, and so
+    /// that the caller decides *when* the monitor may change: re-targeting mid-animation
+    /// would throw the panel across the desktop while it was open.
+    pub fn for_screen(ctx: &Context, screen: PxRect, config: &Config) -> Self {
         let scale = ctx.pixels_per_point();
         let expanded = config.expanded();
-        let window = match hwnd {
-            Some(h) => {
-                let screen = platform::screen_for_window(h);
-                // The window is centred horizontally against the top edge. Computed
-                // rather than queried so it stays right if the window is nudged.
-                let w = (expanded.0 * scale).round() as i32;
-                let h_px = (expanded.1 * scale).round() as i32;
-                PxRect::new(screen.x + (screen.w - w) / 2, screen.y, w, h_px)
-            }
-            None => PxRect::new(0, 0, 1, 1),
-        };
+
+        // Centred horizontally against the physical top edge. Computed rather than
+        // queried so it stays right if the window is nudged.
+        let w = (expanded.0 * scale).round() as i32;
+        let h_px = (expanded.1 * scale).round() as i32;
+        let window = PxRect::new(screen.x + (screen.w - w) / 2, screen.y, w, h_px);
+
         Self { scale, window, collapsed: config.collapsed(), expanded }
     }
 

@@ -23,10 +23,19 @@ fn main() -> eframe::Result<()> {
     let config = config::Config::load();
     let expanded = config.expanded();
 
-    let screen = platform::primary_screen();
+    // Start on the monitor the overlay will settle on. The app re-targets on its first
+    // frame anyway, but doing it here means it does not visibly jump off the primary.
+    let screen = match config.monitor {
+        config::MonitorChoice::Primary => platform::primary_screen(),
+        config::MonitorChoice::Cursor => platform::cursor_pos()
+            .and_then(|(x, y)| platform::monitor_containing(&platform::monitors(), x, y))
+            .unwrap_or_else(platform::primary_screen),
+    };
     let scale = platform::system_scale();
     let logical_w = screen.w as f32 / scale;
-    let x = ((logical_w - expanded.0) * 0.5).max(0.0);
+    // Positions are logical points measured from the virtual desktop origin, so a
+    // monitor to the left of the primary contributes a negative offset here.
+    let x = screen.x as f32 / scale + ((logical_w - expanded.0) * 0.5).max(0.0);
 
     let viewport = ViewportBuilder::default()
         .with_title("Notchify")
