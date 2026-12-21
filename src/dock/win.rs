@@ -296,7 +296,8 @@ unsafe fn icon_to_rgba(hicon: windows::Win32::UI::WindowsAndMessaging::HICON) ->
 
         // GDI hands back BGRA.
         let mut any_alpha = false;
-        for pixel in bytes.chunks_exact_mut(4) {
+        let (pixels, _) = bytes.as_chunks_mut::<4>();
+        for pixel in pixels {
             pixel.swap(0, 2);
             if pixel[3] != 0 {
                 any_alpha = true;
@@ -305,7 +306,8 @@ unsafe fn icon_to_rgba(hicon: windows::Win32::UI::WindowsAndMessaging::HICON) ->
         // Some older icons carry no alpha channel at all, and every pixel reads as fully
         // transparent. Treating those as opaque is better than drawing nothing.
         if !any_alpha {
-            for pixel in bytes.chunks_exact_mut(4) {
+            let (pixels, _) = bytes.as_chunks_mut::<4>();
+            for pixel in pixels {
                 pixel[3] = 0xFF;
             }
         }

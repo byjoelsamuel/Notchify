@@ -79,7 +79,8 @@ pub fn capture(region: PxRect) -> Option<Capture> {
             }
             // `BitBlt` from the screen leaves the alpha byte undefined, and the OCR
             // engine treats a zero alpha as transparent and sees nothing at all.
-            for pixel in bytes.chunks_exact_mut(4) {
+            let (pixels, _) = bytes.as_chunks_mut::<4>();
+            for pixel in pixels {
                 pixel[3] = 0xFF;
             }
             Some((width, height, bytes))
@@ -138,7 +139,8 @@ fn downscale(width: u32, height: u32, bgra: &[u8], scale: f32) -> Option<(u32, u
 
     // `image` works in RGBA, so the channel swap goes out and comes back.
     let mut rgba = bgra.to_vec();
-    for pixel in rgba.chunks_exact_mut(4) {
+    let (pixels, _) = rgba.as_chunks_mut::<4>();
+    for pixel in pixels {
         pixel.swap(0, 2);
     }
     let source = image::RgbaImage::from_raw(width, height, rgba)?;
@@ -152,7 +154,8 @@ fn downscale(width: u32, height: u32, bgra: &[u8], scale: f32) -> Option<(u32, u
     );
 
     let mut out = resized.into_raw();
-    for pixel in out.chunks_exact_mut(4) {
+    let (pixels, _) = out.as_chunks_mut::<4>();
+    for pixel in pixels {
         pixel.swap(0, 2);
     }
     Some((new_w, new_h, out))

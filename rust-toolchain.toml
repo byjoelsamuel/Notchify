@@ -1,7 +1,15 @@
-# Plain stable: the target triple used to live in this channel name, which made every
-# cargo command fail on a non-Windows machine ("target triple in channel name"). The
-# Windows target belongs in .cargo/config.toml instead, so the pure modules (anim,
-# lyrics) still build and test on Linux and in CI.
+# Pinned rather than plain `stable`, because clippy runs with `-D warnings` in CI. A new
+# stable turns every newly-added lint into a build failure on a commit that changed
+# nothing, which is what happened when `chunks_exact(4)` started being flagged in favour
+# of `as_chunks`. Bump this deliberately and fix the new lints in that commit.
+#
+# The target triple used to live in the channel name, which made every cargo command fail
+# on a non-Windows machine ("target triple in channel name"). It belongs here as a target,
+# not in the channel, so the portable modules still build and test on Linux and in CI.
+#
+# rustup installs all of this on the first cargo command, so the workflows need no setup
+# step of their own.
 [toolchain]
-channel = "stable"
+channel = "1.97.0"
 targets = ["x86_64-pc-windows-gnu"]
+components = ["clippy", "rustfmt"]

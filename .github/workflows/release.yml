@@ -14,14 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Rust
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup target add x86_64-pc-windows-gnu
-
       # Cross-compiling from Linux rather than building on a Windows runner: the project
-      # targets windows-gnu because the dev machine has no MSVC linker, and mingw here
-      # produces the same binary the developer gets locally.
+      # targets windows-gnu, and mingw here produces the same binary as a local build.
+      # No toolchain setup step: rust-toolchain.toml pins the version and the target.
       - name: Install mingw-w64
         run: |
           sudo apt-get update

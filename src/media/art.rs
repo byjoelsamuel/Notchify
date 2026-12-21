@@ -72,7 +72,8 @@ pub fn accent_colour(rgba: &[u8]) -> [u8; 3] {
     let mut mean = [0u64; 3];
     let mut counted = 0u64;
 
-    for px in rgba.chunks_exact(4) {
+    let (pixels, _) = rgba.as_chunks::<4>();
+    for px in pixels {
         // Skip transparent pixels; some players pad non-square art rather than crop it.
         if px[3] < 128 {
             continue;
