@@ -1,35 +1,71 @@
-First build you can actually run. **Nothing here has been tested on real hardware** —
-it was cross-compiled from Linux and has never been on screen. Treat it as a first
-look, not a working app, and please report whatever breaks.
+Windows 10/11, x86-64. Download the `.exe` and run it. There is no installer, and the
+only thing written outside the process is a settings file in `%APPDATA%\Notchify`.
 
-Windows 10/11, x86-64. Download the `.exe` and run it; there is no installer and
-nothing is written outside the process.
+The binary is unsigned, so SmartScreen will warn on first run.
 
-## What works
+## The notch
 
-- **The notch.** A transparent, always-on-top panel at the top centre of the primary
-  monitor, with acrylic blur. No taskbar button and no Alt-Tab entry.
-- **Expands on hover**, with spring animation rather than a linear tween. Clicks
-  outside the panel's shape pass through to whatever is behind it.
-- **Quiet clock** when collapsed, with a small dot when something is playing. The full
-  clock and date show when there is no media.
-- **Media controls** from Windows media sessions, so Spotify, browsers and anything
-  else registering a session: title, artist, elapsed and total time, a progress bar,
-  and previous / play-pause / next.
-- **Time-synced lyrics** from [LRCLIB](https://lrclib.net), the current line lit with
-  its neighbours dimmed.
-- **Pin**, to hold the panel open while reading, from the panel or the tray.
-- **Tray icon**, which is the only way to quit — there is no window to close.
+A transparent, always-on-top panel at the top centre of the display, with acrylic blur,
+no taskbar button and no Alt-Tab entry. It expands on hover with a spring rather than a
+linear tween, and clicks outside its shape pass through to whatever is behind.
+
+- Clock when collapsed, with battery to the right and the timer to the left
+- Clock and date when nothing is playing
+- Follows the primary display or the one the cursor is on, and survives a scale change
+
+## Media
+
+- Controls for anything registering a Windows media session, including Spotify and the
+  browsers: title, artist, album art, elapsed and total time, previous, play-pause, next
+- Click the progress bar to seek, drag sideways across the panel to change track
+- The panel tints itself from the cover's dominant colour
+- Time-synced lyrics from [LRCLIB](https://lrclib.net), with a CJK fallback font
+
+## System
+
+- Battery, network and volume readouts
+- Scroll over the notch to change the volume, middle-click to mute
+- Pomodoro and stopwatch, with the remaining time in the collapsed pill
+- Clipboard history as a second panel view, click an entry to put it back
+- Screen-region text capture on `Ctrl+Alt+O`, using the OCR engine Windows ships
+
+## The dock
+
+A magnifying dock at the bottom of the primary display, above the taskbar, revealed by
+moving the cursor to the bottom edge. Running applications grouped by process, with a dot
+under each and a count for those with several windows. Click an icon to bring it forward.
+
+## Settings
+
+A settings window in the tray menu, editing `%APPDATA%\Notchify\config.json`. Panel size,
+hover margins, clock format, monitor choice, both hotkeys, timer lengths, clipboard depth,
+dock sizing, the acrylic tint, and the lyric and album-art toggles. Changes apply at once.
+
+A missing or malformed file falls back to defaults rather than refusing to start, and
+values outside a usable range are clamped, so an edit cannot leave the panel unreachable.
 
 ## Not in this build
 
-The dock, notifications, battery and Wi-Fi readouts, the hotkey, widgets and the quick
-panel. See the README for the order those are coming in.
+Pinned and reordered dock applications, live window previews, hiding the Windows taskbar,
+notifications in the notch, the quick panel, the per-application audio mixer, and desktop
+widgets. The dock always uses the primary display regardless of the monitor setting.
 
-## Known rough edges
+Out of scope entirely: the AI assistant, finance tracking, prayer times, phone transfer,
+offline translation, and GPU-rendered glass effects.
 
-- Untested on hardware, so the shape, placement and hit-testing may all be wrong.
-- Only the primary monitor, and the panel does not follow a DPI change until restart.
-- Lyrics are Latin-script only for now; the panel loads Segoe UI, which has no CJK
-  coverage, so Japanese and Chinese lyrics will show as boxes.
-- No settings, and no persistence — it starts collapsed and unpinned every time.
+## Controls
+
+| Action | Where |
+|---|---|
+| Expand the panel | Move the cursor to the top centre of the display |
+| Hold it open | The pin, the tray's **Keep open**, or `Alt+Space` |
+| Change the volume | Scroll over the notch |
+| Mute | Middle-click over the notch |
+| Seek | Click along the progress bar |
+| Previous or next track | Drag sideways across the middle of the panel |
+| Start or pause the timer | Click the ring in the panel header |
+| Skip the timer phase, or reset it when stopped | Right-click the ring |
+| Switch between media and clipboard | The icon beside the pin, or scroll sideways |
+| Show the dock | Move the cursor to the bottom edge of the screen |
+| Capture text from the screen | `Ctrl+Alt+O`, then drag a rectangle |
+| Quit | The tray menu |
