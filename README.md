@@ -34,8 +34,12 @@ seek. The panel tints itself from the cover.
 its neighbours dimmed. Japanese, Chinese and Korean render through the
 fonts Windows already ships, chained on behind Segoe UI.
 
-**System.** Battery, network and volume in the panel header. Scroll over the notch to
-change the volume.
+**System.** Battery, network and volume in the panel header, with processor and memory
+load on the idle face. Scroll over the notch to change the volume.
+
+**Privacy.** A coloured dot whenever the microphone or camera is in use, on the collapsed
+pill as well as the expanded panel, read from the same consent store the shell's own
+indicator uses. Amber for the microphone, red for the camera.
 
 **Timer.** Pomodoro or stopwatch, with the remaining time in the collapsed pill so you can
 see it without hovering.
@@ -50,8 +54,8 @@ clipboard, using the OCR engine Windows already ships.
 revealed by moving the cursor to the bottom edge of the screen. Click an icon to bring that
 window forward.
 
-Not yet: pinned dock applications, live window previews, hiding the Windows taskbar, and
-notifications in the notch. [ROADMAP.md](ROADMAP.md) has the full list with the Windows API
+Not yet: pinned dock applications, live window previews, hiding the Windows taskbar,
+weather, Bluetooth device battery, and notifications in the notch. [ROADMAP.md](ROADMAP.md) has the full list with the Windows API
 each one needs.
 
 ## Controls

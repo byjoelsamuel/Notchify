@@ -165,3 +165,7 @@ Still to come:
 - [Aya Notch](https://ayasa.id/notch/) and its
   [Microsoft Store listing](https://apps.microsoft.com/detail/9nvmcg7kz5j2)
 - [Nusa](https://nusalabs.app) — its own feature, Pro and changelog pages
+
+| Privacy indicator | Done |
+
+| System monitor | Done |

@@ -20,6 +20,10 @@ const TEXT_DIM: Color32 = Color32::from_rgb(0x9A, 0x9A, 0xA4);
 const TEXT_FAINT: Color32 = Color32::from_rgb(0x66, 0x66, 0x70);
 const ACCENT: Color32 = Color32::from_rgb(0x7A, 0xA2, 0xF7);
 const WARN: Color32 = Color32::from_rgb(0xE0, 0x7A, 0x5F);
+/// The camera reads hotter than the microphone on purpose: being filmed without
+/// noticing is the worse surprise of the two.
+const LIVE_CAMERA: Color32 = Color32::from_rgb(0xE5, 0x48, 0x4F);
+const LIVE_MIC: Color32 = Color32::from_rgb(0xE0, 0xA0, 0x4A);
 
 /// Font files to load from the system, in the order they should be consulted.
 ///
@@ -181,6 +185,15 @@ fn draw_collapsed(ui: &Ui, panel: Rect, alpha: f32, app: &NotchApp) {
         );
     }
 
+    // An in-use device shows on the collapsed pill too. The whole point of the
+    // indicator is to be seen without being looked for, so hiding it behind a hover
+    // would defeat it.
+    let privacy = app.system_state().privacy;
+    if privacy.any() {
+        let colour = if privacy.camera { LIVE_CAMERA } else { LIVE_MIC };
+        painter.circle_filled(panel.center() + Vec2::new(34.0, 0.0), 3.0, fade(colour, alpha));
+    }
+
     // Battery on the right of the pill, but only on a pill wide enough that it cannot
     // collide with the clock.
     let battery = app.system_state().battery;
@@ -267,7 +280,7 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
     }
 
     if !has_media {
-        draw_clock_face(ui, inner, alpha, app.config());
+        draw_clock_face(ui, inner, alpha, app.config(), app.system_state().load);
         return action;
     }
 
@@ -518,6 +531,26 @@ fn draw_status(ui: &Ui, clip: Rect, inner: Rect, alpha: f32, app: &NotchApp) {
     let mut x = inner.max.x - 26.0;
     let y = inner.min.y + 7.0;
 
+    // In-use indicators first, so they sit closest to the middle of the panel where
+    // the eye already is, rather than being crowded out at the edge by a long SSID.
+    if state.privacy.any() {
+        let (colour, label) = match (state.privacy.camera, state.privacy.microphone) {
+            (true, true) => (LIVE_CAMERA, "Camera and mic"),
+            (true, false) => (LIVE_CAMERA, "Camera"),
+            _ => (LIVE_MIC, "Mic"),
+        };
+        let galley = painter.text(
+            egui::pos2(x, y),
+            Align2::RIGHT_CENTER,
+            label,
+            FontId::proportional(11.0),
+            fade(colour, alpha),
+        );
+        x -= galley.width() + 8.0;
+        painter.circle_filled(egui::pos2(x, y), 3.0, fade(colour, alpha));
+        x -= 12.0;
+    }
+
     if let Some(label) = state.battery.label() {
         let colour = if state.battery.is_low() { WARN } else { TEXT_DIM };
         let galley = painter.text(
@@ -589,7 +622,13 @@ fn draw_signal_bars(
     }
 }
 
-fn draw_clock_face(ui: &Ui, inner: Rect, alpha: f32, config: &crate::config::Config) {
+fn draw_clock_face(
+    ui: &Ui,
+    inner: Rect,
+    alpha: f32,
+    config: &crate::config::Config,
+    load: crate::system::Load,
+) {
     let painter = ui.painter_at(inner);
     painter.text(
         inner.center() - Vec2::new(0.0, 12.0),
@@ -605,6 +644,21 @@ fn draw_clock_face(ui: &Ui, inner: Rect, alpha: f32, config: &crate::config::Con
         FontId::proportional(13.0),
         fade(TEXT_DIM, alpha),
     );
+    // The idle face is the one place with room to spare, so the machine's load goes
+    // here rather than competing for the header with the battery and the network.
+    painter.text(
+        inner.center() + Vec2::new(0.0, 42.0),
+        Align2::CENTER_CENTER,
+        load_text(load),
+        FontId::proportional(11.0),
+        fade(TEXT_FAINT, alpha),
+    );
+}
+
+/// Processor and memory load as one short line.
+fn load_text(load: crate::system::Load) -> String {
+    let pct = |v: f32| (v.clamp(0.0, 1.0) * 100.0).round() as u32;
+    format!("CPU {}%     Memory {}%", pct(load.cpu), pct(load.memory))
 }
 
 fn draw_lyrics(ui: &Ui, clip: Rect, rect: Rect, alpha: f32, app: &NotchApp, position_ms: u64) {

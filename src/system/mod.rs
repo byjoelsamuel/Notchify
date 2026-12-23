@@ -1,4 +1,4 @@
-//! Battery, network and volume.
+//! Battery, network, volume, processor and memory load, and the privacy indicator.
 //!
 //! The interpretation of what Windows reports lives here and is portable, because that
 //! is where the awkwardness is: `GetSystemPowerStatus` uses 255 for "don't know" on two
@@ -52,6 +52,52 @@ pub struct Network {
     pub online: bool,
 }
 
+/// Whether the microphone or camera is in use right now.
+///
+/// Windows records this per application under the CapabilityAccessManager consent
+/// store: a device in use has a start timestamp and no stop timestamp yet. It is the
+/// same data the shell's own recording indicator reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Privacy {
+    pub microphone: bool,
+    pub camera: bool,
+}
+
+impl Privacy {
+    /// Whether either device is live, which is what the collapsed pill asks.
+    pub fn any(&self) -> bool {
+        self.microphone || self.camera
+    }
+}
+
+/// A session is live when it has started and not yet stopped.
+///
+/// Both values are FILETIME ticks. Windows writes the stop time back to zero while a
+/// device is open, so a non-zero start with a zero stop is the "in use right now"
+/// signal. A key that has never been used has both at zero.
+pub fn session_live(last_start: u64, last_stop: u64) -> bool {
+    last_start != 0 && last_stop == 0
+}
+
+/// Processor and memory load, each 0.0–1.0.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Load {
+    pub cpu: f32,
+    pub memory: f32,
+}
+
+/// Busy fraction between two `GetSystemTimes` samples.
+///
+/// Windows reports cumulative totals, so a single sample says nothing; the busy share
+/// is whatever part of the elapsed total was not idle. Returns None when the counters
+/// did not advance, which happens on the first sample and if the clock is stepped back.
+pub fn cpu_busy(idle_delta: u64, total_delta: u64) -> Option<f32> {
+    if total_delta == 0 || idle_delta > total_delta {
+        return None;
+    }
+    Some(1.0 - (idle_delta as f32 / total_delta as f32))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Volume {
     /// 0.0–1.0.
@@ -70,6 +116,8 @@ pub struct SystemState {
     pub battery: Battery,
     pub network: Network,
     pub volume: Volume,
+    pub privacy: Privacy,
+    pub load: Load,
 }
 
 /// What the UI can ask the system worker to do.
@@ -335,5 +383,49 @@ mod tests {
         assert_eq!(eth.short_label(), "Ethernet");
 
         assert_eq!(Network::default().short_label(), "Offline");
+    }
+}
+
+#[cfg(test)]
+mod privacy_tests {
+    use super::*;
+
+    #[test]
+    fn a_device_in_use_has_started_and_not_stopped() {
+        assert!(session_live(133_000_000_000_000_000, 0));
+    }
+
+    #[test]
+    fn a_finished_session_is_not_live() {
+        assert!(!session_live(133_000_000_000_000_000, 133_000_000_000_000_900));
+    }
+
+    #[test]
+    fn a_device_never_used_is_not_live() {
+        assert!(!session_live(0, 0));
+        // A stop with no start is nonsense, and must not read as in use.
+        assert!(!session_live(0, 133_000_000_000_000_900));
+    }
+
+    #[test]
+    fn privacy_reports_either_device() {
+        assert!(!Privacy::default().any());
+        assert!(Privacy { microphone: true, camera: false }.any());
+        assert!(Privacy { microphone: false, camera: true }.any());
+    }
+
+    #[test]
+    fn cpu_load_is_the_share_that_was_not_idle() {
+        assert_eq!(cpu_busy(0, 1000), Some(1.0));
+        assert_eq!(cpu_busy(1000, 1000), Some(0.0));
+        assert_eq!(cpu_busy(750, 1000), Some(0.25));
+    }
+
+    #[test]
+    fn cpu_load_needs_two_usable_samples() {
+        // The first sample has no previous total to subtract from.
+        assert_eq!(cpu_busy(0, 0), None);
+        // Idle cannot exceed the total; if it does the counters were reset.
+        assert_eq!(cpu_busy(2000, 1000), None);
     }
 }
