@@ -3,6 +3,20 @@ only thing written outside the process is a settings file in `%APPDATA%\Notchify
 
 The binary is unsigned, so SmartScreen will warn on first run.
 
+## Glass
+
+The panel, the dock and the launcher now share one material rather than each drawing its
+own translucent rectangle.
+
+- Continuous squircle corners, in the painted shape and in the window's own clip region
+- A specular rim, brightest along the top edge and fading to nothing by the bottom
+- The desktop behind the panel is captured as it opens and bent inward at the rim, so the
+  edge carries a compressed view of what is behind the middle
+
+The backdrop is captured once per open rather than every frame, so an idle overlay still
+costs nothing. Anything moving behind the panel refracts the image from the moment it
+opened.
+
 ## The notch
 
 A transparent, always-on-top panel at the top centre of the display, with acrylic blur,

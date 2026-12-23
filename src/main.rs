@@ -7,6 +7,7 @@ mod clipboard;
 mod config;
 mod diag;
 mod dock;
+mod glass;
 mod hotkey;
 mod launcher;
 mod lyrics;

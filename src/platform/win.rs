@@ -10,9 +10,9 @@ use windows::Win32::Graphics::Dwm::{
     DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND,
 };
 use windows::Win32::Graphics::Gdi::{
-    CreateRectRgn, CreateRoundRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW,
+    CreatePolygonRgn, CreateRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW,
     MonitorFromPoint, SetWindowRgn, HDC, HMONITOR, HRGN, MONITORINFO, MONITOR_DEFAULTTONEAREST,
-    MONITOR_DEFAULTTOPRIMARY,
+    MONITOR_DEFAULTTOPRIMARY, WINDING,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
 use windows::Win32::System::Threading::GetCurrentProcessId;
@@ -170,14 +170,28 @@ pub fn clip_to_rounded_rect(hwnd: isize, r: PxRect, radius: i32) -> bool {
         let rgn = if r.w <= 0 || r.h <= 0 {
             CreateRectRgn(0, 0, 0, 0)
         } else {
-            CreateRoundRectRgn(
-                r.x,
-                r.y,
-                r.x + r.w + 1,
-                r.y + r.h + 1,
-                radius.max(1) * 2,
-                radius.max(1) * 2,
-            )
+            // The same squircle the panel paints, traced as a polygon. A round-rect
+            // region is a circular corner, which is tighter than the superellipse the
+            // glass draws, so it would shear the corners off the very thing it is
+            // meant to be clipping to. The outline comes from `glass` so there is one
+            // definition of the shape rather than two that drift apart.
+            //
+            // The +1 matches the exclusive right and bottom bounds the region API uses.
+            let outline = crate::glass::squircle_outline(
+                r.x as f32,
+                r.y as f32,
+                (r.w + 1) as f32,
+                (r.h + 1) as f32,
+                radius.max(1) as f32,
+            );
+            let points: Vec<POINT> = outline
+                .into_iter()
+                .map(|(x, y)| POINT { x: x.round() as i32, y: y.round() as i32 })
+                .collect();
+            if points.len() < 3 {
+                return false;
+            }
+            CreatePolygonRgn(&points, WINDING)
         };
         if rgn.is_invalid() {
             return false;

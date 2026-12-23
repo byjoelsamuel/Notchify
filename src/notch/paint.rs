@@ -97,23 +97,28 @@ pub fn draw(ui: &mut Ui, geo: &Geometry, app: &mut NotchApp) -> Action {
     let corner = geo.corner(openness);
 
     {
-        let painter = ui.painter_at(panel);
-        // A faint fill and hairline over the acrylic. When acrylic is unavailable this
-        // is all there is, so it carries far more alpha in that case to keep text
-        // legible against whatever happens to be behind the window.
+        // The glass body over the acrylic. When acrylic is unavailable this is all there
+        // is, so it carries far more alpha in that case to keep text legible against
+        // whatever happens to be behind the window.
         // The art's accent is mixed in at low strength over a dark base. At full
         // strength the panel competes with the cover it sits next to, and light sleeves
         // make the text unreadable.
+        // The refracted backdrop goes under the body, so the glass tints it rather than
+        // hiding it. No clipping of its own: the window is already clipped to the
+        // squircle by its region, so Windows trims whatever falls outside the shape.
+        if let Some(texture) = app.backdrop() {
+            ui.painter_at(panel).image(
+                texture.id(),
+                panel,
+                Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                Color32::from_white_alpha((255.0 * openness) as u8),
+            );
+        }
+
         let base = tint_base(app);
         let alpha = if app.acrylic_ok() { 90 } else { 235 };
         let fill = Color32::from_rgba_unmultiplied(base[0], base[1], base[2], alpha);
-        painter.rect_filled(panel, CornerRadius::same(corner as u8), fill);
-        painter.rect_stroke(
-            panel,
-            CornerRadius::same(corner as u8),
-            Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 18)),
-            egui::StrokeKind::Inside,
-        );
+        crate::glass::surface(ui, panel, corner as u8, fill);
     }
 
     // Cross-fade: the collapsed pill fades out over the first part of the animation and

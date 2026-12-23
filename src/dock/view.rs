@@ -328,6 +328,28 @@ fn paint(
     let baseline = full_h - PAD_Y + (1.0 - openness) * full_h;
     let alpha = openness.clamp(0.0, 1.0);
 
+    // The same glass as the notch and the launcher, behind the row only: the window
+    // spans the screen, so filling it would put a slab across the whole bottom edge.
+    // These are the bounds `sync_region` clips the window to, in window coordinates.
+    if let (Some(first), Some(last)) = (slots.first(), slots.last()) {
+        let body = Rect::from_min_max(
+            egui::pos2(first.centre - first.size * 0.5 - PAD_Y, baseline - full_h + PAD_Y),
+            egui::pos2(last.centre + last.size * 0.5 + PAD_Y, baseline + PAD_Y),
+        );
+        let tint = crate::config::tint_to_rgba(config.acrylic_tint);
+        crate::glass::surface(
+            ui,
+            body,
+            14,
+            Color32::from_rgba_unmultiplied(
+                tint[0],
+                tint[1],
+                tint[2],
+                (f32::from(tint[3]) * alpha) as u8,
+            ),
+        );
+    }
+
     let items: Vec<DockItem> = state.items.clone();
     let painter = ui.painter().clone();
     let mut activate: Option<isize> = None;

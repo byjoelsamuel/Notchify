@@ -130,9 +130,10 @@ fn body(ui: &mut egui::Ui, state: &mut State) {
 
     egui::CentralPanel::no_frame().show(ui, |ui| {
         let full = ui.max_rect();
-        ui.painter().rect_filled(
+        crate::glass::surface(
+            ui,
             full,
-            CornerRadius::same(14),
+            14,
             Color32::from_rgba_unmultiplied(0x16, 0x16, 0x1A, 0xF2),
         );
 

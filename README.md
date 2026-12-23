@@ -26,6 +26,12 @@ quit. The only thing it writes is `%APPDATA%\Notchify\config.json`.
 acrylic blur. It expands on hover and collapses when the cursor leaves. Clicks outside its
 shape pass through to whatever is behind.
 
+**Glass.** The panel, the dock and the launcher are drawn as one material: continuous
+squircle corners rather than circular ones, a specular rim brightest along the top edge
+where light would land, and the desktop behind bent inward at that rim. The refraction is
+real — the pixels behind the panel are captured as it opens and displaced through the
+edge — rather than a picture of a blur.
+
 **Media.** Anything that registers a Windows media session, so Spotify, the browsers and
 most players: title, artist, album art, progress and transport controls. Click the bar to
 seek. The panel tints itself from the cover.
