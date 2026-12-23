@@ -7,7 +7,7 @@ puts a panel there. It shows a clock while you ignore it, and media controls, ly
 system readouts, a timer and your clipboard history when you reach for it. A magnifying
 dock sits at the bottom of the screen.
 
-It is built to stay out of the way: a single 5.7 MB executable with no installer, no
+It is built to stay out of the way: a single 6.4 MB executable with no installer, no
 background service and no telemetry, idling at two frames a second when nothing moves.
 
 ## Install

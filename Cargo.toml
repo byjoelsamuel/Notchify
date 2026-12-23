@@ -18,7 +18,10 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 # egui itself is backend-agnostic, so it stays portable: that keeps the notch geometry
 # and text helpers inside the Linux test run, which is where the scaling maths is
 # easiest to get wrong and impossible to eyeball.
-egui = "0.38"
+# `default_fonts` matters more than its weight: egui 0.38 has `default = []`, so without
+# it the crate carries no font whatsoever and every glyph depends on a system file being
+# readable. One missing Segoe UI and the whole overlay renders as empty boxes.
+egui = { version = "0.38", features = ["default_fonts"] }
 # Album art only ever arrives as PNG or JPEG from a media session, so the rest of the
 # decoders are weight the overlay does not need.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

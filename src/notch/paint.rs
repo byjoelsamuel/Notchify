@@ -72,8 +72,10 @@ pub fn install_fonts(ctx: &Context) {
         return;
     }
 
-    // Ahead of the default, which stays on the end as the last resort, so any glyph the
-    // system fonts lack still renders rather than disappearing.
+    // Ahead of egui's bundled font, which stays on the end as the last resort. That
+    // fallback is the whole reason the `default_fonts` feature is enabled: without it
+    // the chain below is all there is, and a machine missing these files shows nothing
+    // but empty boxes.
     let family = fonts.families.entry(FontFamily::Proportional).or_default();
     for name in chain.into_iter().rev() {
         family.insert(0, name);
