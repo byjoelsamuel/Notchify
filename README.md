@@ -7,17 +7,18 @@ puts a panel there. It shows a clock while you ignore it, and media controls, ly
 system readouts, a timer and your clipboard history when you reach for it. A magnifying
 dock sits at the bottom of the screen.
 
-It is built to stay out of the way: a 5 MB executable with no installer, no background
-service and no telemetry, idling at two frames a second when nothing is moving.
+It is built to stay out of the way: a single 5.7 MB executable with no installer, no
+background service and no telemetry, idling at two frames a second when nothing moves.
 
 ## Install
 
 Download the `.exe` from [Releases](https://github.com/byjoelsamuel/Notchify/releases) and
-run it. Windows 10 and 11, x86-64.
+run it. Windows 10 and 11, x86-64. Nothing to install and nothing to uninstall: delete the
+file when you are done with it.
 
 The binary is unsigned, so SmartScreen will warn on first run. There is no window and no
 taskbar button by design: look at the top centre of your screen, and use the tray icon to
-quit. The only file written outside the process is `%APPDATA%\Notchify\config.json`.
+quit. The only thing it writes is `%APPDATA%\Notchify\config.json`.
 
 ## What it does
 
@@ -30,7 +31,8 @@ most players: title, artist, album art, progress and transport controls. Click t
 seek. The panel tints itself from the cover.
 
 **Lyrics.** Time-synced, from [LRCLIB](https://lrclib.net), with the current line lit and
-its neighbours dimmed. Japanese and Chinese render through a fallback font.
+its neighbours dimmed. Japanese, Chinese and Korean render through the
+fonts Windows already ships, chained on behind Segoe UI.
 
 **System.** Battery, network and volume in the panel header. Scroll over the notch to
 change the volume.
@@ -138,10 +140,10 @@ the hotkey each own a worker thread and publish snapshots, because a slow player
 `LastUpdatedTime` and extrapolated between polls, so the lyric highlight tracks the song
 rather than stepping once a second.
 
-**egui, not Slint or Tauri.** A notch needs window transparency. Slint has an open bug
-([#13572](https://github.com/slint-ui/slint/issues/13572)) where transparent windows render
-black on its default Windows renderer. Tauri would make the glass trivial at the cost of a
-WebView2 process, roughly 80 to 120 MB against egui's 15 to 30.
+**egui, not Tauri.** A notch is mostly one transparent window with a handful of custom
+shapes on it, redrawn only when something moves. Tauri would make the glass trivial, at the
+cost of shipping a WebView2 process to draw a clock: roughly 80 to 120 MB resident against
+egui's 15 to 30, which is the wrong trade for something meant to idle all day.
 
 ## Licence
 

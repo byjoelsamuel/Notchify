@@ -21,22 +21,64 @@ const TEXT_FAINT: Color32 = Color32::from_rgb(0x66, 0x66, 0x70);
 const ACCENT: Color32 = Color32::from_rgb(0x7A, 0xA2, 0xF7);
 const WARN: Color32 = Color32::from_rgb(0xE0, 0x7A, 0x5F);
 
-/// Loads Segoe UI when it is there, so the panel matches the rest of the desktop.
-/// egui's bundled font is perfectly readable but visibly not a Windows font.
-pub fn install_fonts(ctx: &Context) {
-    const CANDIDATES: [&str; 2] =
-        ["C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\SegoeUI.ttf"];
+/// Font files to load from the system, in the order they should be consulted.
+///
+/// Segoe UI first, so the panel matches the rest of the desktop; egui's bundled font is
+/// perfectly readable but visibly not a Windows font. Then the CJK faces, because neither
+/// Segoe UI nor egui's default carries a single Han glyph, and a Japanese or Chinese
+/// lyric line renders as a row of empty boxes without them. One font per script: the
+/// Han forms genuinely differ between Japanese and Chinese, and whichever is listed first
+/// wins for the characters they share.
+///
+/// The second field is the face index within the file. Windows ships these as TrueType
+/// collections, where index 0 is the regular weight.
+const FONT_CANDIDATES: [(&str, &str, u32); 9] = [
+    ("ui", "C:\\Windows\\Fonts\\segoeui.ttf", 0),
+    ("ui", "C:\\Windows\\Fonts\\SegoeUI.ttf", 0),
+    // Japanese.
+    ("jp", "C:\\Windows\\Fonts\\YuGothR.ttc", 0),
+    ("jp", "C:\\Windows\\Fonts\\YuGothM.ttc", 0),
+    ("jp", "C:\\Windows\\Fonts\\meiryo.ttc", 0),
+    // Simplified and traditional Chinese.
+    ("sc", "C:\\Windows\\Fonts\\msyh.ttc", 0),
+    ("tc", "C:\\Windows\\Fonts\\msjh.ttc", 0),
+    // Korean, which LRCLIB also carries.
+    ("kr", "C:\\Windows\\Fonts\\malgun.ttf", 0),
+    ("kr", "C:\\Windows\\Fonts\\malgunsl.ttf", 0),
+];
 
-    for path in CANDIDATES {
+/// Loads the desktop's own fonts, with CJK faces chained on as fallbacks.
+///
+/// Only the first file found for each script is taken, so a machine with both Yu Gothic
+/// and Meiryo does not pay for loading two Japanese fonts it will not both use.
+pub fn install_fonts(ctx: &Context) {
+    let mut fonts = FontDefinitions::default();
+    let mut chain: Vec<String> = Vec::new();
+    let mut loaded: Vec<&str> = Vec::new();
+
+    for (script, path, index) in FONT_CANDIDATES {
+        if loaded.contains(&script) {
+            continue;
+        }
         let Ok(bytes) = std::fs::read(path) else { continue };
-        let mut fonts = FontDefinitions::default();
-        fonts.font_data.insert("segoe".into(), FontData::from_owned(bytes).into());
-        // Inserted ahead of the default, which stays as the fallback so any glyph Segoe
-        // UI lacks still renders.
-        fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "segoe".into());
-        ctx.set_fonts(fonts);
+        let data = FontData::from_blob(std::sync::Arc::new(bytes), index);
+        fonts.font_data.insert(script.into(), data.into());
+        chain.push(script.into());
+        loaded.push(script);
+    }
+
+    if chain.is_empty() {
+        // Nothing to add; egui's defaults are already installed.
         return;
     }
+
+    // Ahead of the default, which stays on the end as the last resort, so any glyph the
+    // system fonts lack still renders rather than disappearing.
+    let family = fonts.families.entry(FontFamily::Proportional).or_default();
+    for name in chain.into_iter().rev() {
+        family.insert(0, name);
+    }
+    ctx.set_fonts(fonts);
 }
 
 /// Paints the whole panel and returns any media command the user asked for.

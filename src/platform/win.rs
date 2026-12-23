@@ -9,8 +9,8 @@ use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
 use windows::Win32::Graphics::Gdi::{
-    CreateRoundRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW, MonitorFromPoint,
-    SetWindowRgn, HDC, HMONITOR, HRGN, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
+    CreateRectRgn, CreateRoundRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW,
+    MonitorFromPoint, SetWindowRgn, HDC, HMONITOR, HRGN, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
 use windows::Win32::System::Threading::GetCurrentProcessId;
@@ -19,8 +19,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, GetWindowTextW,
     GetWindowThreadProcessId, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
     SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-    SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    SM_YVIRTUALSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 
 use super::PxRect;
@@ -127,14 +127,22 @@ pub fn clip_to_rounded_rect(hwnd: isize, r: PxRect, radius: i32) {
     unsafe {
         // The region is consumed by SetWindowRgn on success, so it must not be deleted
         // here. CreateRoundRectRgn's right/bottom bounds are exclusive.
-        let rgn = CreateRoundRectRgn(
-            r.x,
-            r.y,
-            r.x + r.w + 1,
-            r.y + r.h + 1,
-            radius.max(1) * 2,
-            radius.max(1) * 2,
-        );
+        //
+        // An empty rectangle has to go through CreateRectRgn: the +1 below would turn it
+        // into a one-pixel region, and the hidden dock would leave a stray clickable dot
+        // in the corner of its window.
+        let rgn = if r.w <= 0 || r.h <= 0 {
+            CreateRectRgn(0, 0, 0, 0)
+        } else {
+            CreateRoundRectRgn(
+                r.x,
+                r.y,
+                r.x + r.w + 1,
+                r.y + r.h + 1,
+                radius.max(1) * 2,
+                radius.max(1) * 2,
+            )
+        };
         if rgn.is_invalid() {
             return;
         }
@@ -169,7 +177,22 @@ pub fn make_overlay_window(hwnd: isize) {
         let h = as_hwnd(hwnd);
         let current = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32;
         let wanted = current | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0;
+        if wanted == current {
+            return;
+        }
         SetWindowLongPtrW(h, GWL_EXSTYLE, wanted as isize);
+        // An extended-style change is not read back until the frame is recalculated.
+        // Without this the window keeps the styles it was created with, so the taskbar
+        // button stays and clicking the panel still steals focus.
+        let _ = SetWindowPos(
+            h,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        );
     }
     round_window_corners(hwnd);
 }
