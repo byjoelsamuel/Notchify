@@ -4,6 +4,7 @@ import {
 import * as musicPage from './pages/music.js';
 import * as focusPage from './pages/focus.js';
 import * as dailyPage from './pages/daily.js';
+import * as stagePage from './pages/stage.js';
 import * as controlPage from './pages/control.js';
 import * as askPage from './pages/ask.js';
 import { mountSettings } from './settings.js';
@@ -124,6 +125,10 @@ function showPeek(title, sub, art) {
 function applySettings(next) {
   settings = next || {};
   document.documentElement.style.setProperty('--blue', settings.accent || '#2f6bff');
+  // The wide layout changes the panel's width, so it has to be on the panel itself
+  // and not only on the grid inside it.
+  panel.classList.toggle('wide', !!settings.wideHome);
+  el('home-grid').classList.toggle('wide', !!settings.wideHome);
   for (const page of Object.values(pages)) page.draw?.();
   drawChrome();
 }
@@ -141,7 +146,12 @@ api.onState((state) => {
   }
   drawChrome();
 });
-api.onClipboard((clips) => pages.daily?.setClips(clips));
+let latestClip = '';
+api.onClipboard((clips) => {
+  pages.daily?.setClips(clips);
+  latestClip = clips && clips.length ? clips[0].text : '';
+  drawChrome();
+});
 api.onCommand((command) => {
   if (command === 'open') {
     pinned = true;
@@ -243,6 +253,25 @@ function drawChrome() {
   if (pages.focus?.isRunning?.() && !media?.title) {
     el('pill-note').textContent = pages.focus.label();
   }
+
+  if (settings.wideHome) drawWideColumn(battery, network);
+}
+
+/** Only drawn when the third column is on screen; otherwise it is wasted work. */
+function drawWideColumn(battery, network) {
+  const running = pages.focus?.isRunning?.();
+  el('home-focus').textContent = pages.focus?.label?.() || '--:--';
+  el('home-focus-sub').textContent = running ? 'Running' : 'Not running';
+
+  const parts = [];
+  parts.push(battery ? `Battery ${battery.percent}%${battery.charging ? ', charging' : ''}` : 'On mains power');
+  parts.push(network && network.online ? `Online via ${network.kind}` : 'Offline');
+  if (typeof systemState.brightness === 'number') parts.push(`Brightness ${systemState.brightness}%`);
+  fill(el('home-system'), parts.map((line) => html('div', null, line)));
+
+  el('home-clip').textContent = latestClip
+    ? latestClip.replace(/\s+/g, ' ').trim().slice(0, 60) || '(whitespace)'
+    : 'Nothing yet';
 }
 
 function drawWater() {
@@ -323,6 +352,7 @@ document.addEventListener('drop', (event) => {
 pages.music = musicPage.mount(ctx);
 pages.focus = focusPage.mount(ctx);
 pages.daily = dailyPage.mount(ctx);
+pages.stage = stagePage.mount(ctx);
 pages.control = controlPage.mount(ctx);
 pages.ask = askPage.mount(ctx);
 pages.settings = mountSettings(ctx, { refreshWeather, refreshPrayer });

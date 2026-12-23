@@ -23,9 +23,10 @@ Hover the notch to open it. Six pages down the left rail:
 | Page | What is on it |
 | --- | --- |
 | Home | Clock, now playing, next task, weather, water goal, moon phase |
-| Music | Transport, position, and a record that turns while something plays |
+| Music | Transport, position, and a record or cassette that turns while something plays |
 | Focus | Countdown, Pomodoro with its own cycle, stopwatch |
 | Daily | Tasks, calendar, clipboard history, file shelf |
+| Stage | Snap a named window into a region, or tile up to four at once |
 | Control | Brightness, volume, and shortcuts to the settings Windows buries |
 | Ask | A question answered by your own API key |
 
@@ -34,6 +35,10 @@ panel puts them on the shelf. The dock sits off screen until the cursor reaches 
 bottom edge, then lists what is running.
 
 Between midnight and one the palette turns green over black.
+
+Wide home adds a third column of widgets and broadens the panel to suit. The music art
+switches between a record and a cassette whose spools wind as the track plays; click it,
+or set it under Settings.
 
 ## Controls
 
@@ -44,13 +49,14 @@ Between midnight and one the palette turns green over black.
 | Raise the dock | Move the cursor to the bottom edge of the screen |
 | Add to the shelf | Drop files anywhere on the open panel |
 | Copy from history | Daily, then Clipboard, then click an entry |
+| Arrange a window | Stage, pick a window, then pick a layout |
 | Quit | Tray icon, or Settings, then Quit |
 
 ## Configuration
 
 Everything is in Settings, reached by the gear. Accent colour, 24 hour clock, seconds,
-Pomodoro lengths, water goal, whether the dock shows, and quiet mode, which suppresses
-the peek.
+Pomodoro lengths, water goal, whether the dock shows, the wide home layout, the music
+art style, and quiet mode, which suppresses the peek.
 
 Weather needs a city, looked up through Open-Meteo; only the place name is sent, and no
 account is required. Prayer times come from the Aladhan API and need a city and country.

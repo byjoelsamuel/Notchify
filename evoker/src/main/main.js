@@ -10,6 +10,7 @@ const { SystemBridge } = require('./services/bridge');
 const net = require('./services/net');
 const { ask } = require('./services/ask');
 const windowList = require('./services/windows-list');
+const arrange = require('./services/arrange');
 
 // A single instance: two overlays stacked on the same notch would fight over the
 // cursor and both would flicker.
@@ -196,6 +197,12 @@ function wireIpc() {
 
   ipcMain.handle('windows:list', () => windowList.list());
   ipcMain.handle('windows:focus', (_e, id) => windowList.focus(id));
+  // Arranging happens on whichever display the panel is on, so a window snapped from
+  // a second monitor lands on that monitor rather than jumping to the primary.
+  ipcMain.handle('windows:arrange', (_e, { hwnd, zone }) =>
+    arrange.arrange(hwnd, zone, overlays.centre())
+  );
+  ipcMain.handle('windows:tile', (_e, hwnds) => arrange.tile(hwnds, overlays.centre()));
 }
 
 function addToShelf(paths) {

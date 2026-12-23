@@ -14,15 +14,17 @@ from the bottom edge. Six pages down the left rail:
 | Page | What is on it |
 | --- | --- |
 | Home | Clock, now playing, next task, weather, water goal, moon phase |
-| Music | Transport, position, and a record that turns while something plays |
+| Music | Transport, position, and a record or cassette that turns while something plays |
 | Focus | Countdown, Pomodoro with its own cycle, stopwatch |
 | Daily | Tasks, calendar, clipboard history, file shelf |
+| Stage | Snap a named window into a region, or tile up to four at once |
 | Control | Brightness, volume, and shortcuts to the settings Windows buries |
 | Ask | A question answered by your own API key |
 
 A track change raises a one-line peek that falls back by itself. Dropping files on the
 panel puts them on the shelf. Between midnight and one the palette turns green over
-black.
+black. Wide home adds a third column of widgets, and the cassette's spools wind as the
+track plays.
 
 Weather uses Open-Meteo and prayer times use Aladhan; neither needs an account. Ask
 needs your own key for Anthropic, OpenAI, OpenRouter or Gemini, stored in your settings
@@ -53,3 +55,5 @@ interface.
   let an ordinary program switch the radios.
 - Evoker takes focus when clicked, which is what lets its text fields accept input.
   Hovering it does not.
+- Stage cannot move every window. Some, mostly elevated ones, refuse a resize from an
+  ordinary process, and the panel says so when that happens.

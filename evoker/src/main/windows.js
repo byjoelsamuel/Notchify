@@ -131,6 +131,12 @@ class Overlays {
     screen.on('display-removed', () => this.reposition());
   }
 
+  /** A point on the display the notch is on, for anything that is per-monitor. */
+  centre() {
+    const d = this.display();
+    return { x: d.bounds.x + Math.round(d.bounds.width / 2), y: d.bounds.y + 10 };
+  }
+
   reposition() {
     if (!this.notch || this.notch.isDestroyed()) return;
     const d = this.display();

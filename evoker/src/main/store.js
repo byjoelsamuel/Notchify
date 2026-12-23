@@ -32,6 +32,8 @@ const DEFAULTS = {
   tasks: [],
   water: { date: '', count: 0 },
   clipboardLimit: 25,
+  mediaStyle: 'vinyl',
+  wideHome: false,
   shelf: [],
   // Location-driven widgets
   weatherLat: null,

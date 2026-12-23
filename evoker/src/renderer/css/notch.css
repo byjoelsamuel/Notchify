@@ -427,3 +427,28 @@ input[type='range']::-webkit-slider-thumb {
 .col .card[hidden] {
   display: none;
 }
+
+
+/* The wide layout: a third column of widgets, and a panel broad enough to hold it.
+   The window is 1180 wide, so this is the most the panel can take and still have the
+   shadow fall inside it. */
+#panel.open.wide {
+  width: 1016px;
+  height: 468px;
+}
+
+#home-grid {
+  transition: grid-template-columns 0.3s var(--ease-in-out);
+}
+
+#home-grid.wide {
+  grid-template-columns: 1.04fr 1fr 1fr;
+}
+
+#home-col3 {
+  display: none;
+}
+
+#home-grid.wide #home-col3 {
+  display: flex;
+}

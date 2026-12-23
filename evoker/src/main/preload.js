@@ -55,6 +55,8 @@ contextBridge.exposeInMainWorld('evoker', {
   windows: {
     list: () => ipcRenderer.invoke('windows:list'),
     focus: (id) => ipcRenderer.invoke('windows:focus', id),
+    arrange: (hwnd, zone) => ipcRenderer.invoke('windows:arrange', { hwnd, zone }),
+    tile: (hwnds) => ipcRenderer.invoke('windows:tile', hwnds),
   },
   quit: () => ipcRenderer.send('quit'),
   platform: process.platform,

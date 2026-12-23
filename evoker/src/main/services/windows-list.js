@@ -12,11 +12,11 @@ const { execFile } = require('child_process');
  */
 
 const DEMO = [
-  { id: 1, name: 'Browser', title: 'Example page' },
-  { id: 2, name: 'Code Editor', title: 'evoker — main.js' },
-  { id: 3, name: 'Chat App', title: 'General' },
-  { id: 4, name: 'Media Player', title: 'Library' },
-  { id: 5, name: 'File Manager', title: 'Downloads' },
+  { id: 1, hwnd: 101, name: 'Browser', title: 'Example page' },
+  { id: 2, hwnd: 102, name: 'Code Editor', title: 'evoker — main.js' },
+  { id: 3, hwnd: 103, name: 'Chat App', title: 'General' },
+  { id: 4, hwnd: 104, name: 'Media Player', title: 'Library' },
+  { id: 5, hwnd: 105, name: 'File Manager', title: 'Downloads' },
 ];
 
 function list() {
@@ -25,7 +25,7 @@ function list() {
   const ps = `
     Get-Process |
       Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -ne '' } |
-      Select-Object -First 24 Id, ProcessName, MainWindowTitle |
+      Select-Object -First 24 Id, ProcessName, MainWindowTitle, @{ Name = 'Handle'; Expression = { [int64]$_.MainWindowHandle } } |
       ConvertTo-Json -Compress
   `;
   return new Promise((resolve) => {
@@ -42,6 +42,7 @@ function list() {
           resolve(
             rows.map((r) => ({
               id: r.Id,
+              hwnd: r.Handle,
               name: r.ProcessName,
               title: r.MainWindowTitle,
             }))

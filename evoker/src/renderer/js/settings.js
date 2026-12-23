@@ -53,6 +53,7 @@ export function mountSettings(ctx, hooks) {
     toggle('Dock', 'showDock'),
     toggle('Quiet mode', 'quietMode'),
     toggle('Prayer times', 'showPrayer'),
+    toggle('Wide home', 'wideHome'),
   ];
   const toggleRow = html('div', 'row');
   toggleRow.style.cssText = 'gap:5px;flex-wrap:wrap';
@@ -177,8 +178,20 @@ export function mountSettings(ctx, hooks) {
 
   const leftColumn = html('div', 'scroll');
   leftColumn.style.cssText = 'height:368px;padding-right:5px';
+  const styleRow = html('div', 'row');
+  styleRow.style.cssText = 'gap:5px';
+  const styleButtons = [['Record', 'vinyl'], ['Cassette', 'cassette']].map(([label, value]) => {
+    const button = html('button', 'btn');
+    button.append(html('span', null, label));
+    button.dataset.style = value;
+    button.addEventListener('click', () => ctx.save({ mediaStyle: value }).then(() => ctx.refresh()));
+    return button;
+  });
+  fill(styleRow, styleButtons);
+
   fill(leftColumn, [
     field('Display', toggleRow),
+    field('Music art', styleRow),
     field('Accent', accentRow),
     field('Pomodoro minutes', pomodoroRow),
   ]);
@@ -200,6 +213,9 @@ export function mountSettings(ctx, hooks) {
     const settings = ctx.settings();
     for (const button of toggles) {
       button.classList.toggle('on', !!settings[button.dataset.key]);
+    }
+    for (const button of styleButtons) {
+      button.classList.toggle('on', (settings.mediaStyle || 'vinyl') === button.dataset.style);
     }
     for (const swatch of swatches) {
       swatch.style.outline =

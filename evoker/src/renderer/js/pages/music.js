@@ -1,4 +1,5 @@
 import { el, html, fill, mmss, icon, PATHS } from '../util.js';
+import { createCassette } from '../cassette.js';
 
 /**
  * Music: the transport, the position, and a record that turns while it plays.
@@ -12,6 +13,11 @@ export function mount(ctx) {
   const page = el('page-music');
   let media = null;
   let measuredAt = 0;
+
+  const cassette = createCassette();
+  const art = html('div');
+  art.style.cssText = 'flex:none;cursor:pointer';
+  art.title = 'Click to switch between the record and the cassette';
 
   const disc = html('div', 'disc');
   disc.style.cssText = `
@@ -75,9 +81,16 @@ export function mount(ctx) {
   info.style.cssText = 'flex:1;min-width:0';
   fill(info, [album, title, artist, bar, times, transport]);
 
+  // Clicking the art switches style, which is where someone would try first; the
+  // setting exists so the choice survives a restart.
+  art.addEventListener('click', () => {
+    const next = ctx.settings().mediaStyle === 'cassette' ? 'vinyl' : 'cassette';
+    ctx.save({ mediaStyle: next }).then(() => ctx.refresh());
+  });
+
   const wrap = html('div', 'row');
-  wrap.style.cssText = 'gap:26px;height:100%;align-items:center';
-  fill(wrap, [disc, info]);
+  wrap.style.cssText = 'gap:24px;height:100%;align-items:center';
+  fill(wrap, [art, info]);
   fill(page, [wrap]);
 
   function position() {
@@ -89,7 +102,28 @@ export function mount(ctx) {
     return Math.min(media.duration || 0, base + (Date.now() - measuredAt));
   }
 
+  function drawArt() {
+    const style = ctx.settings().mediaStyle === 'cassette' ? 'cassette' : 'vinyl';
+    const total = media && media.duration ? media.duration : 0;
+    const playing = !!(media && media.playing && media.title);
+
+    if (style === 'cassette') {
+      if (art.firstChild !== cassette.svg) fill(art, [cassette.svg]);
+      cassette.update({
+        progress: total ? position() / total : 0,
+        playing,
+        trackTitle: media && media.title ? media.title : '',
+      });
+      return;
+    }
+
+    if (art.firstChild !== disc) fill(art, [disc]);
+    disc.style.animationPlayState = playing ? 'running' : 'paused';
+    disc.style.opacity = media && media.title ? '1' : '0.35';
+  }
+
   function draw() {
+    drawArt();
     if (!media || !media.title) {
       title.textContent = 'Nothing playing';
       artist.textContent = 'Start something and it shows up here';
@@ -97,14 +131,10 @@ export function mount(ctx) {
       barFill.style.width = '0%';
       atText.textContent = '0:00';
       ofText.textContent = '0:00';
-      disc.style.animationPlayState = 'paused';
-      disc.style.opacity = '0.35';
       playButton.replaceChildren(icon(PATHS.play, 22));
       return;
     }
 
-    disc.style.opacity = '1';
-    disc.style.animationPlayState = media.playing ? 'running' : 'paused';
     title.textContent = media.title;
     artist.textContent = media.artist || '';
     album.textContent = media.album || '';
