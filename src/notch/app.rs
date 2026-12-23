@@ -525,6 +525,12 @@ impl eframe::App for NotchApp {
         self.pump_settings(ctx);
         if self.config.show_dock {
             self.dock.show(ctx);
+            // Pinning happens in the dock's own viewport, but the app owns the config
+            // and would otherwise write its copy back over the change.
+            if let Some(pins) = self.dock.take_pins() {
+                self.config.dock_pinned = pins;
+                let _ = self.config.save();
+            }
         }
 
         // The timer takes the same delta as the springs. A dropped frame or a long idle

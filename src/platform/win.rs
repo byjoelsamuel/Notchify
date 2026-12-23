@@ -11,7 +11,8 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::Graphics::Gdi::{
     CreateRectRgn, CreateRoundRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW,
-    MonitorFromPoint, SetWindowRgn, HDC, HMONITOR, HRGN, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
+    MonitorFromPoint, SetWindowRgn, HDC, HMONITOR, HRGN, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
 use windows::Win32::System::Threading::GetCurrentProcessId;
@@ -274,8 +275,23 @@ pub fn virtual_screen() -> PxRect {
 /// The notch wants the physical top edge, but the dock wants this, so that it sits above
 /// the taskbar instead of underneath it.
 pub fn primary_work_area() -> PxRect {
+    unsafe { work_area_of(MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)) }
+}
+
+/// The work area of the monitor holding a point, or of the nearest one if the point is
+/// off every monitor.
+///
+/// The work area rather than the bounds, because the dock sits above the taskbar, and
+/// nearest rather than none, because the dock has to be somewhere: a cursor momentarily
+/// outside every monitor must not leave it stranded.
+pub fn work_area_at(x: i32, y: i32) -> PxRect {
+    unsafe { work_area_of(MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST)) }
+}
+
+/// # Safety
+/// `monitor` must be a live monitor handle, or null for the fallback.
+unsafe fn work_area_of(monitor: HMONITOR) -> PxRect {
     unsafe {
-        let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
         let mut info =
             MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
         if GetMonitorInfoW(monitor, &mut info).as_bool() {

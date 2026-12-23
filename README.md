@@ -58,9 +58,11 @@ background at startup.
 
 **The dock.** Running applications grouped by process, magnifying under the cursor,
 revealed by moving the cursor to the bottom edge of the screen. Click an icon to bring that
-window forward.
+window forward. Right-click to pin an application so it stays in the dock whether or not it
+is running, drag a pinned icon to reorder, and click a pinned icon with nothing open to
+start it. The dock follows the same monitor preference as the notch.
 
-Not yet: pinned dock applications, live window previews, hiding the Windows taskbar,
+Not yet: live window previews, hiding the Windows taskbar,
 weather, Bluetooth device battery, and notifications in the notch. [ROADMAP.md](ROADMAP.md) has the full list with the Windows API
 each one needs.
 
@@ -80,6 +82,8 @@ each one needs.
 | Put a clipboard entry back | Click it |
 | Show the dock | Cursor to the bottom edge of the screen |
 | Focus an application | Click its dock icon |
+| Pin or unpin an application | Right-click its dock icon |
+| Reorder pinned applications | Drag a pinned dock icon sideways |
 | Capture text | `Ctrl+Alt+O`, then drag a rectangle. Escape cancels |
 | Launch an application | `Ctrl+Alt+Space`, or the magnifier. Arrows and Enter; Escape cancels |
 | Settings, quit | The tray menu |

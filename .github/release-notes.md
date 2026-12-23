@@ -23,11 +23,28 @@ linear tween, and clicks outside its shape pass through to whatever is behind.
 
 ## System
 
-- Battery, network and volume readouts
+- Battery, network and volume readouts, with processor and memory load on the idle face
 - Scroll over the notch to change the volume, middle-click to mute
+- A microphone and camera indicator, read from the shell's own consent store
 - Pomodoro and stopwatch, with the remaining time in the collapsed pill
 - Clipboard history as a second panel view, click an entry to put it back
 - Screen-region text capture on `Ctrl+Alt+O`, using the OCR engine Windows ships
+
+## The dock
+
+Revealed by putting the cursor at the bottom edge of the screen.
+
+- Running applications grouped by process, magnifying under the cursor
+- Click an icon to raise that window
+- Right-click to pin, so the application stays in the dock whether or not it is running;
+  drag a pinned icon to reorder, and click a pinned icon with nothing open to start it
+- Follows the same monitor preference as the notch
+
+## Launcher
+
+`Ctrl+Alt+Space`, or the magnifier in the panel, opens a search box over the middle of the
+screen. Matching is by subsequence, so "vsc" finds Visual Studio Code. The index is the
+Start Menu, read once in the background at startup.
 
 ## The dock
 

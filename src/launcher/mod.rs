@@ -11,6 +11,8 @@ mod win;
 
 #[cfg(windows)]
 pub use view::Launcher;
+#[cfg(windows)]
+pub use win::launch;
 
 #[cfg(not(windows))]
 mod stub;

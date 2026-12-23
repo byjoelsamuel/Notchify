@@ -44,8 +44,17 @@ pub struct DockWindow {
 impl DockWindow {
     /// The file name, lowercased, which is what groups windows together.
     pub fn exe_name(&self) -> String {
-        self.exe_path.rsplit(['\\', '/']).next().unwrap_or(&self.exe_path).to_ascii_lowercase()
+        exe_name(&self.exe_path)
     }
+}
+
+/// The file name of a path, lowercased.
+///
+/// Identity for an application throughout the dock: a pinned entry and a running process
+/// can be spelled differently — a shortcut, a different drive casing, a 32-bit path —
+/// and matching on the whole path would give the same application two icons.
+pub fn exe_name(path: &str) -> String {
+    path.rsplit(['\\', '/']).next().unwrap_or(path).to_ascii_lowercase()
 }
 
 /// One dock icon: an application, with every window it has open.
@@ -56,7 +65,10 @@ pub struct DockItem {
     /// What to show in the tooltip: the title when there is one window, the application
     /// name and a count when there are several.
     pub label: String,
+    /// Empty for a pinned application that is not running, which is the one case where
+    /// a click has to start the application rather than raise a window.
     pub hwnds: Vec<isize>,
+    pub pinned: bool,
 }
 
 /// Groups windows by the process that owns them, preserving first-seen order.
@@ -78,6 +90,7 @@ pub fn group(windows: &[DockWindow]) -> Vec<DockItem> {
                 exe_path: window.exe_path.clone(),
                 label: window.title.clone(),
                 hwnds: vec![window.hwnd],
+                pinned: false,
             }),
         }
     }
@@ -103,6 +116,90 @@ fn friendly_name(exe_name: &str) -> String {
         Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
         None => String::new(),
     }
+}
+
+/// Merges the pinned applications with what is actually running.
+///
+/// Pinned entries come first, in their stored order, and are always present: that is the
+/// point of pinning, and a dock whose icons move as windows open and close is a dock
+/// nobody can build muscle memory for. A pinned application that *is* running keeps its
+/// windows, so it stays one icon rather than appearing twice. Everything else follows in
+/// the Z-order `group` reported.
+pub fn merge(pinned: &[String], running: Vec<DockItem>) -> Vec<DockItem> {
+    let mut out: Vec<DockItem> = Vec::with_capacity(pinned.len() + running.len());
+    let mut taken = vec![false; running.len()];
+
+    for path in pinned {
+        let name = exe_name(path);
+        // A duplicate pin would otherwise give one application two icons, and the second
+        // would never match a running window.
+        if name.is_empty() || out.iter().any(|i| i.exe_name == name) {
+            continue;
+        }
+        match running.iter().position(|i| i.exe_name == name) {
+            Some(index) => {
+                taken[index] = true;
+                let mut item = running[index].clone();
+                item.pinned = true;
+                // The pinned path wins over the running one, so every pinned row is a
+                // faithful copy of the stored list and a reorder can be read straight
+                // back out of the row. A shortcut pinned by the user also stays the
+                // thing that gets launched.
+                item.exe_path = path.clone();
+                out.push(item);
+            }
+            None => out.push(DockItem {
+                exe_name: name.clone(),
+                // The pinned path, not the running one: it is what starts the
+                // application and what the icon is read from.
+                exe_path: path.clone(),
+                label: friendly_name(&name),
+                hwnds: Vec::new(),
+                pinned: true,
+            }),
+        }
+    }
+
+    for (index, item) in running.into_iter().enumerate() {
+        if !taken[index] {
+            out.push(item);
+        }
+    }
+
+    out
+}
+
+/// Pins an application, or unpins it if it is already pinned. Returns whether it is now
+/// pinned.
+///
+/// Matching is by executable name rather than path, so unpinning works even when the
+/// running process reports a path that differs from the one that was pinned.
+pub fn toggle_pin(pinned: &mut Vec<String>, exe_path: &str) -> bool {
+    let name = exe_name(exe_path);
+    if name.is_empty() {
+        return false;
+    }
+    let before = pinned.len();
+    pinned.retain(|p| exe_name(p) != name);
+    if pinned.len() != before {
+        return false;
+    }
+    pinned.push(exe_path.to_owned());
+    true
+}
+
+/// Moves the pinned entry at `from` so that it sits at index `to`.
+///
+/// Out-of-range indices are clamped rather than rejected: `to` is derived from a cursor
+/// position during a drag, so it runs past both ends of the row whenever the user drags
+/// an icon off the end, which is how one asks for "first" and "last".
+pub fn reorder(pinned: &mut Vec<String>, from: usize, to: usize) {
+    if from >= pinned.len() || from == to {
+        return;
+    }
+    let entry = pinned.remove(from);
+    let to = to.min(pinned.len());
+    pinned.insert(to, entry);
 }
 
 /// How much an icon grows, given its distance from the cursor along the dock.
@@ -313,6 +410,101 @@ mod tests {
                 assert!((edge_gap - 8.0).abs() < 1e-3, "edge gap was {edge_gap}");
             }
         }
+    }
+
+    #[test]
+    fn pinned_applications_lead_the_row_in_their_stored_order() {
+        let running = group(&[window(1, "Notes", "C:\\y\\notepad.exe")]);
+        let items = merge(&["C:\\x\\code.exe".into(), "C:\\x\\chrome.exe".into()], running);
+        let names: Vec<&str> = items.iter().map(|i| i.exe_name.as_str()).collect();
+        assert_eq!(names, vec!["code.exe", "chrome.exe", "notepad.exe"]);
+        assert!(items[0].pinned && items[1].pinned);
+        assert!(!items[2].pinned, "a running application nobody pinned is not pinned");
+    }
+
+    #[test]
+    fn a_pinned_application_that_is_running_appears_once_and_keeps_its_windows() {
+        let running = group(&[
+            window(1, "Tab one", "C:\\x\\chrome.exe"),
+            window(2, "Tab two", "C:\\x\\chrome.exe"),
+        ]);
+        // Pinned by a differently-spelled path, which is the normal case: the pin comes
+        // from a Start Menu shortcut and the window from the running process.
+        let items = merge(&["D:\\Apps\\Chrome.EXE".into()], running);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].hwnds, vec![1, 2]);
+        assert!(items[0].pinned);
+        assert_eq!(items[0].label, "Chrome (2 windows)", "the running label is kept");
+        assert_eq!(items[0].exe_path, "D:\\Apps\\Chrome.EXE", "the pinned path is kept");
+    }
+
+    #[test]
+    fn a_pinned_application_that_is_not_running_still_gets_an_icon() {
+        let items = merge(&["C:\\x\\code.exe".into()], Vec::new());
+        assert_eq!(items.len(), 1);
+        assert!(items[0].hwnds.is_empty(), "nothing to raise, so a click must launch it");
+        assert_eq!(items[0].label, "Code");
+        // The pinned path is what gets launched, so it has to survive the merge intact.
+        assert_eq!(items[0].exe_path, "C:\\x\\code.exe");
+    }
+
+    #[test]
+    fn a_duplicate_pin_gives_one_icon() {
+        let items = merge(&["C:\\a\\code.exe".into(), "C:\\b\\Code.exe".into()], Vec::new());
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].exe_path, "C:\\a\\code.exe", "the first pin wins");
+    }
+
+    #[test]
+    fn an_empty_pin_is_ignored() {
+        assert!(merge(&[String::new()], Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn merging_nothing_leaves_the_running_order_alone() {
+        let running = group(&[
+            window(1, "Notes", "C:\\y\\notepad.exe"),
+            window(2, "Tab", "C:\\x\\chrome.exe"),
+        ]);
+        assert_eq!(merge(&[], running.clone()), running);
+    }
+
+    #[test]
+    fn pinning_adds_and_pinning_again_removes() {
+        let mut pinned = Vec::new();
+        assert!(toggle_pin(&mut pinned, "C:\\x\\code.exe"));
+        assert_eq!(pinned, vec!["C:\\x\\code.exe".to_string()]);
+        // Unpinning matches on the name, so a different spelling of the same
+        // application still finds the entry.
+        assert!(!toggle_pin(&mut pinned, "D:\\other\\CODE.EXE"));
+        assert!(pinned.is_empty());
+    }
+
+    #[test]
+    fn pinning_something_with_no_name_does_nothing() {
+        let mut pinned = Vec::new();
+        assert!(!toggle_pin(&mut pinned, ""));
+        assert!(pinned.is_empty());
+    }
+
+    #[test]
+    fn reordering_moves_an_entry_and_clamps_past_the_ends() {
+        let mut pinned: Vec<String> =
+            ["a.exe", "b.exe", "c.exe"].iter().map(|s| s.to_string()).collect();
+        reorder(&mut pinned, 2, 0);
+        assert_eq!(pinned, vec!["c.exe", "a.exe", "b.exe"]);
+        // Dragged off the right-hand end: "last", not ignored.
+        reorder(&mut pinned, 0, 99);
+        assert_eq!(pinned, vec!["a.exe", "b.exe", "c.exe"]);
+    }
+
+    #[test]
+    fn reordering_from_nowhere_is_a_no_op() {
+        let mut pinned: Vec<String> = vec!["a.exe".into()];
+        reorder(&mut pinned, 5, 0);
+        reorder(&mut pinned, 0, 0);
+        assert_eq!(pinned, vec!["a.exe"]);
+        reorder(&mut Vec::new(), 0, 1);
     }
 
     #[test]

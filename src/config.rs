@@ -81,6 +81,10 @@ pub struct Config {
     pub dock_gap: f32,
     /// How far along the dock the magnification reaches.
     pub dock_radius: f32,
+    /// Pinned applications, as full paths to their executables, in the order they
+    /// appear. Paths rather than names so a pinned application that is not running can
+    /// still be launched and still has an icon to read.
+    pub dock_pinned: Vec<String>,
 
     // Appearance, 0xAARRGGBB
     pub acrylic_tint: u32,
@@ -124,6 +128,7 @@ impl Default for Config {
             dock_magnify: 22.0,
             dock_gap: 8.0,
             dock_radius: 120.0,
+            dock_pinned: Vec::new(),
             acrylic_tint: 0x6618_181C,
         }
     }
