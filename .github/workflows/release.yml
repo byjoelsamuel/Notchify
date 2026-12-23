@@ -46,3 +46,34 @@ jobs:
             --prerelease \
             "notchify-${GITHUB_REF_NAME}-x86_64-windows.exe" \
             "notchify-${GITHUB_REF_NAME}-x86_64-windows.exe.sha256"
+
+  evoker:
+    name: Build and attach Evoker
+    runs-on: ubuntu-latest
+    # The first job creates the release; this one adds to it, so it has to wait.
+    needs: release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Cross-building the Windows binary from Linux: electron-builder fetches the
+      # Windows Electron archive itself, so no Windows runner is needed.
+      - name: Build the portable exe
+        working-directory: evoker
+        run: |
+          npm ci
+          npx electron-builder --win portable --publish never
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: evoker
+        run: |
+          exe=$(ls dist/Evoker-*-win-x64.exe)
+          sha256sum "$exe" > "$exe.sha256"
+          gh release upload "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            "$exe" "$exe.sha256"

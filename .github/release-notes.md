@@ -1,102 +1,55 @@
-Windows 10/11, x86-64. Download the `.exe` and run it. There is no installer, and the
-only thing written outside the process is a settings file in `%APPDATA%\Notchify`.
+Windows 10/11, x86-64. Download an `.exe` and run it. Neither has an installer, and
+neither writes anything outside its own settings file. Both are unsigned, so SmartScreen
+warns on first run: choose **More info**, then **Run anyway**.
 
-The binary is unsigned, so SmartScreen will warn on first run.
+Two builds, two different takes on the same idea. Pick one.
 
-## Glass
+## Evoker
 
-The panel, the dock and the launcher now share one material rather than each drawing its
-own translucent rectangle.
+`Evoker-*-win-x64.exe` — the Electron build. Settings live in `%APPDATA%\Evoker`.
 
-- Continuous squircle corners, in the painted shape and in the window's own clip region
-- A specular rim, brightest along the top edge and fading to nothing by the bottom
-- The desktop behind the panel is captured as it opens and bent inward at the rim, so the
-  edge carries a compressed view of what is behind the middle
+A panel hangs from the top edge and expands when the cursor comes near; a dock rises
+from the bottom edge. Six pages down the left rail:
 
-The backdrop is captured once per open rather than every frame, so an idle overlay still
-costs nothing. Anything moving behind the panel refracts the image from the moment it
-opened.
+| Page | What is on it |
+| --- | --- |
+| Home | Clock, now playing, next task, weather, water goal, moon phase |
+| Music | Transport, position, and a record that turns while something plays |
+| Focus | Countdown, Pomodoro with its own cycle, stopwatch |
+| Daily | Tasks, calendar, clipboard history, file shelf |
+| Control | Brightness, volume, and shortcuts to the settings Windows buries |
+| Ask | A question answered by your own API key |
 
-## The notch
+A track change raises a one-line peek that falls back by itself. Dropping files on the
+panel puts them on the shelf. Between midnight and one the palette turns green over
+black.
 
-A transparent, always-on-top panel at the top centre of the display, with acrylic blur,
-no taskbar button and no Alt-Tab entry. It expands on hover with a spring rather than a
-linear tween, and clicks outside its shape pass through to whatever is behind.
+Weather uses Open-Meteo and prayer times use Aladhan; neither needs an account. Ask
+needs your own key for Anthropic, OpenAI, OpenRouter or Gemini, stored in your settings
+file and sent to that provider only.
 
-- Clock when collapsed, with battery to the right and the timer to the left
-- Clock and date when nothing is playing
-- Follows the primary display or the one the cursor is on, and survives a scale change
+The look is an original treatment in the spirit of Persona 3 Reload. No game assets are
+used.
 
-## Media
+## Notchify
 
-- Controls for anything registering a Windows media session, including Spotify and the
-  browsers: title, artist, album art, elapsed and total time, previous, play-pause, next
-- Click the progress bar to seek, drag sideways across the panel to change track
-- The panel tints itself from the cover's dominant colour
-- Time-synced lyrics from [LRCLIB](https://lrclib.net), with a CJK fallback font
+`notchify-*-x86_64-windows.exe` — the Rust build. Settings live in `%APPDATA%\Notchify`.
 
-## System
+The original take: a smaller, lighter overlay drawn with egui. Acrylic blur, a spring on
+hover, clicks passing through outside its shape, and a dock along the bottom. Media
+controls with album art and synced lyrics, a Pomodoro and stopwatch, clipboard history,
+a privacy indicator for camera and microphone use, a CPU and memory readout, screen
+region OCR, and an application launcher on Ctrl+Alt+Space.
 
-- Battery, network and volume readouts, with processor and memory load on the idle face
-- Scroll over the notch to change the volume, middle-click to mute
-- A microphone and camera indicator, read from the shell's own consent store
-- Pomodoro and stopwatch, with the remaining time in the collapsed pill
-- Clipboard history as a second panel view, click an entry to put it back
-- Screen-region text capture on `Ctrl+Alt+O`, using the OCR engine Windows ships
+Roughly 6 MB against Evoker's 71 MB, at the cost of a smaller feature set and a plainer
+interface.
 
-## The dock
+## Known limits
 
-Revealed by putting the cursor at the bottom edge of the screen.
-
-- Running applications grouped by process, magnifying under the cursor
-- Click an icon to raise that window
-- Right-click to pin, so the application stays in the dock whether or not it is running;
-  drag a pinned icon to reorder, and click a pinned icon with nothing open to start it
-- Follows the same monitor preference as the notch
-
-## Launcher
-
-`Ctrl+Alt+Space`, or the magnifier in the panel, opens a search box over the middle of the
-screen. Matching is by subsequence, so "vsc" finds Visual Studio Code. The index is the
-Start Menu, read once in the background at startup.
-
-## The dock
-
-A magnifying dock at the bottom of the primary display, above the taskbar, revealed by
-moving the cursor to the bottom edge. Running applications grouped by process, with a dot
-under each and a count for those with several windows. Click an icon to bring it forward.
-
-## Settings
-
-A settings window in the tray menu, editing `%APPDATA%\Notchify\config.json`. Panel size,
-hover margins, clock format, monitor choice, both hotkeys, timer lengths, clipboard depth,
-dock sizing, the acrylic tint, and the lyric and album-art toggles. Changes apply at once.
-
-A missing or malformed file falls back to defaults rather than refusing to start, and
-values outside a usable range are clamped, so an edit cannot leave the panel unreachable.
-
-## Not in this build
-
-Pinned and reordered dock applications, live window previews, hiding the Windows taskbar,
-notifications in the notch, the quick panel, the per-application audio mixer, and desktop
-widgets. The dock always uses the primary display regardless of the monitor setting.
-
-Out of scope entirely: the AI assistant, finance tracking, prayer times, phone transfer,
-offline translation, and GPU-rendered glass effects.
-
-## Controls
-
-| Action | Where |
-|---|---|
-| Expand the panel | Move the cursor to the top centre of the display |
-| Hold it open | The pin, the tray's **Keep open**, or `Alt+Space` |
-| Change the volume | Scroll over the notch |
-| Mute | Middle-click over the notch |
-| Seek | Click along the progress bar |
-| Previous or next track | Drag sideways across the middle of the panel |
-| Start or pause the timer | Click the ring in the panel header |
-| Skip the timer phase, or reset it when stopped | Right-click the ring |
-| Switch between media and clipboard | The icon beside the pin, or scroll sideways |
-| Show the dock | Move the cursor to the bottom edge of the screen |
-| Capture text from the screen | `Ctrl+Alt+O`, then drag a rectangle |
-| Quit | The tray menu |
+- Neither build is signed.
+- Evoker cannot seek within a track: Windows exposes the position but not a way to set
+  it, so the bar reads rather than writes.
+- Wi-Fi, Bluetooth and aeroplane mode open their Windows settings page. Windows does not
+  let an ordinary program switch the radios.
+- Evoker takes focus when clicked, which is what lets its text fields accept input.
+  Hovering it does not.

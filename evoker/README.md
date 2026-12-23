@@ -1,11 +1,11 @@
 # Evoker
 
-A notch and dock overlay for Windows 11. It hangs a panel from the top edge of the
-screen that expands when you reach for it, and a dock that rises from the bottom.
+A notch and dock overlay for Windows 11. A panel hangs from the top edge of the screen
+and expands when the cursor comes near; a dock rises from the bottom edge.
 
 Built with Electron. The look is an original treatment in the spirit of Persona 3
 Reload: electric blue on near-black, hard diagonals, condensed italic capitals, and
-motion that arrives faster than it leaves. No game assets are used.
+transitions that open faster than they close. No game assets are used.
 
 ## Install
 
@@ -76,15 +76,15 @@ mid-animation and the compositor does the work.
 
 That leaves a window far larger than the visible panel, which would swallow clicks
 meant for the desktop. `setIgnoreMouseEvents(true, { forward: true })` passes those
-clicks through while still delivering mouse-move events, so the renderer knows where
-the cursor is even while it is transparent to it, and asks to become solid only for the
-moments the pointer is over something drawn. There is no cursor polling loop.
+clicks through while still delivering mouse-move events. The renderer therefore knows
+where the cursor is even while it is transparent to it, and asks to become solid only
+while the pointer is over something drawn. There is no cursor polling loop.
 
 Windows exposes none of the system state Electron would need: no media session, no
 volume, no brightness. Rather than a native addon, which would mean a build toolchain on
 every machine, one long-lived PowerShell process writes a JSON line a second over
-stdout. Off Windows it emits a demo feed instead, which is what makes the interface
-developable and reviewable on a machine that is not Windows.
+stdout. Off Windows it emits a demo feed instead, so the interface can be built and reviewed
+without a Windows machine.
 
 ## Licence
 
