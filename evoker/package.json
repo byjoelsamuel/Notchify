@@ -1,0 +1,49 @@
+{
+  "name": "evoker",
+  "productName": "Evoker",
+  "version": "0.1.0",
+  "description": "A notch and dock for Windows, themed after Persona 3 Reload.",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:x": "electron . --no-sandbox --disable-gpu-sandbox",
+    "dist": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "dev.evoker.notch",
+    "productName": "Evoker",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "build/icon.*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Evoker-${version}-win-x64.exe",
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Evoker-${version}-win-x64.exe"
+    },
+    "compression": "maximum",
+    "asar": true
+  },
+  "author": "Joel Samuel",
+  "license": "MIT",
+  "repository": "https://github.com/byjoelsamuel/Notchify"
+}

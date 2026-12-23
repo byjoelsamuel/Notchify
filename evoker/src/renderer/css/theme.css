@@ -1,0 +1,339 @@
+/*
+ * Evoker's visual language.
+ *
+ * Persona 3 Reload's interface is loud in a very particular way: hard diagonals,
+ * condensed italic capitals, flat electric blue against near-black, and motion that
+ * arrives faster than it leaves. None of the game's assets are used here. The slant,
+ * the stripe, the halftone and the easing are rebuilt from primitives so the result is
+ * ours and still unmistakably of that family.
+ */
+
+:root {
+  /* Night, not grey. The panel sits over a desktop and has to read as a hole in it. */
+  --void: #05060b;
+  --void-2: #0a0d1a;
+  --ink: #11162b;
+
+  --blue: #2f6bff;
+  --blue-hot: #5b8cff;
+  --blue-deep: #0d1f7a;
+  --blue-wash: rgba(47, 107, 255, 0.16);
+
+  --ice: #e4ecff;
+  --ice-dim: #93a4cc;
+  --ice-faint: #55608a;
+
+  --warn: #ff5c7a;
+  --good: #4ad6a8;
+
+  /* The Dark Hour palette: midnight to 01:00 the whole overlay turns. */
+  --hour-green: #6fe3b4;
+  --hour-blood: #c2203a;
+
+  --accent: var(--blue);
+
+  /* One slant everywhere. Mixing angles is what makes this style look accidental. */
+  --slant: -9deg;
+  --cut: 14px;
+
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 2px 0 rgba(91, 140, 255, 0.28);
+
+  /* Arrives fast, settles slow, overshoots a little. */
+  --ease-in-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snap: cubic-bezier(0.22, 1.4, 0.36, 1);
+  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0);
+}
+
+:root[data-hour='dark'] {
+  --accent: var(--hour-green);
+  --blue: #1d6b52;
+  --blue-hot: var(--hour-green);
+  --blue-deep: #06251b;
+  --blue-wash: rgba(111, 227, 180, 0.14);
+  --ice: #d7fff0;
+  --ice-dim: #7fb9a4;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  cursor: default;
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', Inter, system-ui, sans-serif;
+  color: var(--ice);
+  /* The overlay is drawn over whatever is behind it; subpixel AA against an unknown
+     background produces coloured fringes, so it is turned off deliberately. */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------------------
+   Type
+   --------------------------------------------------------------------------- */
+
+.display {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The house heading: condensed capitals on the house slant. */
+.title {
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ice-dim);
+  transform: skewX(var(--slant));
+  transform-origin: left bottom;
+}
+
+.label {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ice-faint);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------------
+   Surfaces
+   --------------------------------------------------------------------------- */
+
+/* The panel body. The notch is cut from the top edge, so only the lower corners
+   round: it reads as something hanging from the bezel rather than a floating card. */
+.surface {
+  background: linear-gradient(170deg, var(--void-2) 0%, var(--void) 58%, #04050a 100%);
+  border-radius: 0 0 26px 26px;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+/* A hairline of accent along the bottom lip, so the panel has an edge against a dark
+   wallpaper without needing a border all the way round. */
+.surface::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0.55;
+}
+
+/* The diagonal stripe field that sits behind everything. Cheap, static, and it is what
+   stops a large flat panel reading as an empty rectangle. */
+.stripes::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    115deg,
+    transparent 0 22px,
+    rgba(47, 107, 255, 0.055) 22px 23px
+  );
+  pointer-events: none;
+}
+
+/* Halftone, used sparingly: corners and the edges of reveals. */
+.halftone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--blue-wash) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+  mask-image: linear-gradient(200deg, #000 0%, transparent 42%);
+  -webkit-mask-image: linear-gradient(200deg, #000 0%, transparent 42%);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+/* A slanted block: the shape the whole interface is built from. */
+.shard {
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+
+.shard-r {
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% 100%, var(--cut) 100%);
+}
+
+/* ---------------------------------------------------------------------------
+   Controls
+   --------------------------------------------------------------------------- */
+
+.btn {
+  -webkit-app-region: no-drag;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(147, 164, 204, 0.14);
+  color: var(--ice-dim);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 7px 13px;
+  cursor: pointer;
+  transition:
+    background 0.14s var(--ease-in-out),
+    color 0.14s var(--ease-in-out),
+    transform 0.14s var(--ease-snap);
+  transform: skewX(var(--slant));
+}
+
+.btn > * {
+  display: inline-block;
+  transform: skewX(calc(var(--slant) * -1));
+}
+
+.btn:hover {
+  background: var(--blue-wash);
+  border-color: var(--accent);
+  color: var(--ice);
+}
+
+.btn:active {
+  transform: skewX(var(--slant)) scale(0.96);
+}
+
+.btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--void);
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--ice-dim);
+  cursor: pointer;
+  transition:
+    background 0.16s var(--ease-in-out),
+    color 0.16s var(--ease-in-out),
+    transform 0.2s var(--ease-snap);
+}
+
+.icon-btn:hover {
+  background: var(--blue-wash);
+  color: var(--ice);
+  transform: scale(1.12);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.icon-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+/* ---------------------------------------------------------------------------
+   Motion
+   --------------------------------------------------------------------------- */
+
+/* The house reveal: a diagonal wipe, not a fade. Content arrives along the slant. */
+@keyframes wipe-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 6px, 0) skewX(calc(var(--slant) * 1.6));
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: polygon(-40% 0, 140% 0, 140% 100%, -40% 100%);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pulse-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+
+.wipe {
+  animation: wipe-in 0.46s var(--ease-in-out) both;
+}
+
+.rise {
+  animation: rise 0.38s var(--ease-in-out) both;
+}
+
+/* Staggering is what makes a panel feel assembled rather than switched on. */
+.stagger > * {
+  animation: rise 0.44s var(--ease-in-out) both;
+}
+.stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger > *:nth-child(4) { animation-delay: 0.14s; }
+.stagger > *:nth-child(5) { animation-delay: 0.18s; }
+.stagger > *:nth-child(6) { animation-delay: 0.22s; }
+.stagger > *:nth-child(7) { animation-delay: 0.26s; }
+.stagger > *:nth-child(8) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Scrollbars, where a list is long enough to need one. */
+.scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--blue-deep) transparent;
+}
+
+.scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  background: var(--blue-deep);
+  border-radius: 3px;
+}

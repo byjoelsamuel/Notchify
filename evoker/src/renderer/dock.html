@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"
+    />
+    <title>Evoker dock</title>
+    <link rel="stylesheet" href="css/theme.css" />
+    <style>
+      #dock-stage {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        pointer-events: none;
+        padding-bottom: 6px;
+      }
+
+      #dock {
+        pointer-events: auto;
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+        padding: 10px 16px 12px;
+        background: linear-gradient(0deg, rgba(5, 6, 11, 0.96), rgba(10, 13, 26, 0.88));
+        border-radius: 20px 20px 0 0;
+        box-shadow: var(--shadow);
+        transform: translateY(88%);
+        transition: transform 0.42s var(--ease-snap);
+        position: relative;
+        overflow: visible;
+      }
+
+      #dock.up {
+        transform: translateY(0);
+      }
+
+      /* The accent lip, and a sweep that runs along it when the dock rises. */
+      #dock::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      }
+
+      .app {
+        width: 46px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        transition: transform 0.18s var(--ease-snap);
+        transform-origin: bottom center;
+      }
+
+      .app:hover {
+        transform: scale(1.34) translateY(-4px);
+      }
+
+      .glyph {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        font-size: 17px;
+        font-weight: 800;
+        color: var(--ice);
+        background: linear-gradient(160deg, var(--blue), var(--blue-deep));
+        clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      }
+
+      .dot {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+
+      .name {
+        position: absolute;
+        bottom: 100%;
+        margin-bottom: 9px;
+        background: var(--void);
+        border: 1px solid rgba(147, 164, 204, 0.16);
+        padding: 4px 9px;
+        font-size: 10.5px;
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity 0.14s var(--ease-in-out);
+        pointer-events: none;
+        transform: skewX(-9deg);
+      }
+
+      #dock:hover .name.on {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="dock-stage">
+      <div id="dock">
+        <div class="name" id="tip"></div>
+      </div>
+    </div>
+    <script type="module" src="js/dock.js"></script>
+  </body>
+</html>

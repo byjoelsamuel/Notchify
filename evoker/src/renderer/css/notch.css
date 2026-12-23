@@ -1,0 +1,429 @@
+/* Layout for the notch overlay: the collapsed pill, the expanded panel, and the tabs. */
+
+#stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+/* The one element that grows. Width, height and radius are animated together so the
+   pill becomes the panel rather than being swapped for it. */
+#panel {
+  pointer-events: auto;
+  position: relative;
+  width: 236px;
+  height: 34px;
+  transition:
+    width 0.44s var(--ease-snap),
+    height 0.44s var(--ease-snap),
+    border-radius 0.4s var(--ease-in-out);
+  will-change: width, height;
+}
+
+#panel.peek {
+  width: 420px;
+  height: 78px;
+}
+
+#panel.open {
+  width: 764px;
+  height: 452px;
+}
+
+/* ---------------------------------------------------------------------------
+   Collapsed
+   --------------------------------------------------------------------------- */
+
+#pill {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 14px;
+  gap: 10px;
+  opacity: 1;
+  transition: opacity 0.18s var(--ease-exit);
+}
+
+#panel.open #pill,
+#panel.peek #pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#pill-left,
+#pill-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The pill is 34 pixels tall and one line. A long title has to be cut, not wrapped. */
+#pill-note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 94px;
+}
+
+#pill-right {
+  justify-content: flex-end;
+}
+
+#pill-clock {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Three bars that dance while something is playing. Cheaper and calmer than a
+   spectrum, and it reads at 8 pixels tall, which a waveform does not. */
+.eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+
+.eq i {
+  width: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+  height: 30%;
+  animation: eq-bounce 0.9s var(--ease-in-out) infinite alternate;
+}
+
+.eq i:nth-child(2) { animation-delay: 0.18s; }
+.eq i:nth-child(3) { animation-delay: 0.36s; }
+
+.eq.paused i {
+  animation-play-state: paused;
+  opacity: 0.4;
+}
+
+@keyframes eq-bounce {
+  from { height: 22%; }
+  to { height: 100%; }
+}
+
+/* ---------------------------------------------------------------------------
+   Peek: what a track change or a notification shows without a full open
+   --------------------------------------------------------------------------- */
+
+#peek {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s var(--ease-in-out);
+}
+
+#panel.peek #peek {
+  opacity: 1;
+}
+
+#peek-art {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  background: var(--ink);
+  object-fit: cover;
+}
+
+#peek-text {
+  min-width: 0;
+  flex: 1;
+}
+
+#peek-title {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#peek-sub {
+  font-size: 11px;
+  color: var(--ice-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Expanded
+   --------------------------------------------------------------------------- */
+
+#body {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 44px 1fr;
+  grid-template-columns: 62px 1fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease-in-out) 0.1s;
+}
+
+#panel.open #body {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 16px;
+  border-bottom: 1px solid rgba(147, 164, 204, 0.09);
+}
+
+#top-date {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+#top-spacer {
+  flex: 1;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ice-dim);
+  padding: 4px 9px;
+  background: rgba(255, 255, 255, 0.035);
+  transform: skewX(var(--slant));
+}
+
+.chip > * {
+  transform: skewX(calc(var(--slant) * -1));
+}
+
+.chip.alert {
+  color: var(--warn);
+}
+
+/* .chip sets display:flex, which outranks the browser's own [hidden] rule. */
+.chip[hidden],
+.card[hidden] {
+  display: none;
+}
+
+/* Tab rail down the left, each tab a slanted block. */
+#rail {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 6px;
+  border-right: 1px solid rgba(147, 164, 204, 0.09);
+}
+
+.tab {
+  position: relative;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  background: transparent;
+  border: none;
+  color: var(--ice-faint);
+  cursor: pointer;
+  transition: color 0.16s var(--ease-in-out), background 0.16s var(--ease-in-out);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.tab svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+.tab span {
+  font-size: 7.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+.tab:hover {
+  color: var(--ice-dim);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.tab.on {
+  color: var(--void);
+  background: var(--accent);
+}
+
+#content {
+  position: relative;
+  overflow: hidden;
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  padding: 16px 18px;
+  display: none;
+}
+
+.page.on {
+  display: block;
+}
+
+/* ---------------------------------------------------------------------------
+   Shared widget furniture
+   --------------------------------------------------------------------------- */
+
+.card {
+  background: rgba(255, 255, 255, 0.032);
+  border-left: 2px solid var(--accent);
+  padding: 11px 13px;
+  position: relative;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+
+.big {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--ice-dim);
+}
+
+.faint {
+  color: var(--ice-faint);
+}
+
+input[type='text'],
+input[type='password'],
+input[type='number'],
+textarea,
+select {
+  -webkit-user-select: text;
+  user-select: text;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(147, 164, 204, 0.16);
+  color: var(--ice);
+  font: inherit;
+  font-size: 12px;
+  padding: 7px 10px;
+  outline: none;
+  width: 100%;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent);
+}
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: rgba(147, 164, 204, 0.2);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  background: var(--accent);
+  cursor: pointer;
+  transform: rotate(45deg);
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--ice-faint);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* Home fills the panel: two columns, each a stack that shares the height out. */
+#home-grid {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 14px;
+  height: 100%;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.col .card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+#home-head {
+  flex: none;
+}
+
+/* Must outrank `.col .card { display: flex }` above, which shares its specificity. */
+.col .card[hidden] {
+  display: none;
+}
