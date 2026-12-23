@@ -50,6 +50,10 @@ pub fn primary_work_area() -> PxRect {
     primary_screen()
 }
 
+pub fn work_area_at(_x: i32, _y: i32) -> PxRect {
+    primary_screen()
+}
+
 pub fn virtual_screen() -> PxRect {
     primary_screen()
 }

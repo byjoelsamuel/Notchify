@@ -26,6 +26,12 @@ quit. The only thing it writes is `%APPDATA%\Notchify\config.json`.
 acrylic blur. It expands on hover and collapses when the cursor leaves. Clicks outside its
 shape pass through to whatever is behind.
 
+**Glass.** The panel, the dock and the launcher are drawn as one material: continuous
+squircle corners rather than circular ones, a specular rim brightest along the top edge
+where light would land, and the desktop behind bent inward at that rim. The refraction is
+real — the pixels behind the panel are captured as it opens and displaced through the
+edge — rather than a picture of a blur.
+
 **Media.** Anything that registers a Windows media session, so Spotify, the browsers and
 most players: title, artist, album art, progress and transport controls. Click the bar to
 seek. The panel tints itself from the cover.
@@ -58,9 +64,11 @@ background at startup.
 
 **The dock.** Running applications grouped by process, magnifying under the cursor,
 revealed by moving the cursor to the bottom edge of the screen. Click an icon to bring that
-window forward.
+window forward. Right-click to pin an application so it stays in the dock whether or not it
+is running, drag a pinned icon to reorder, and click a pinned icon with nothing open to
+start it. The dock follows the same monitor preference as the notch.
 
-Not yet: pinned dock applications, live window previews, hiding the Windows taskbar,
+Not yet: live window previews, hiding the Windows taskbar,
 weather, Bluetooth device battery, and notifications in the notch. [ROADMAP.md](ROADMAP.md) has the full list with the Windows API
 each one needs.
 
@@ -80,6 +88,8 @@ each one needs.
 | Put a clipboard entry back | Click it |
 | Show the dock | Cursor to the bottom edge of the screen |
 | Focus an application | Click its dock icon |
+| Pin or unpin an application | Right-click its dock icon |
+| Reorder pinned applications | Drag a pinned dock icon sideways |
 | Capture text | `Ctrl+Alt+O`, then drag a rectangle. Escape cancels |
 | Launch an application | `Ctrl+Alt+Space`, or the magnifier. Arrows and Enter; Escape cancels |
 | Settings, quit | The tray menu |
@@ -109,7 +119,20 @@ cargo run --release --target x86_64-pc-windows-msvc
 ```
 
 That needs the Visual Studio Build Tools with the Desktop development with C++ workload for
-the linker. Cross-compiling from Linux instead:
+the linker.
+
+On Windows *without* an MSVC linker, build against the GNU toolchain end to end. Naming the
+target is not enough on its own: build scripts and proc macros are compiled for the host
+triple, so an MSVC-hosted toolchain still reaches for `link.exe` and fails on the first
+dependency. Select the toolchain, not just the target, and put mingw-w64 on `PATH` for
+`x86_64-w64-mingw32-gcc` and `dlltool`:
+
+```
+winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT
+cargo +stable-x86_64-pc-windows-gnu test
+```
+
+Cross-compiling from Linux instead:
 
 ```
 sudo apt install gcc-mingw-w64-x86-64

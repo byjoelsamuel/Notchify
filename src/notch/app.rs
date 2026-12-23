@@ -60,6 +60,7 @@ pub struct NotchApp {
     /// Diagnostics are written once each, not on every frame that retries.
     attach_reported: bool,
     region_reported: bool,
+    backdrop_reported: bool,
     /// Last region applied, to avoid a GDI call on every frame when nothing moved.
     last_region: Option<platform::PxRect>,
     acrylic_ok: bool,
@@ -82,6 +83,14 @@ pub struct NotchApp {
     /// allocates on every call rather than caching by name, so without this the overlay
     /// re-uploads the cover on every frame it paints.
     art_texture: Option<(String, egui::TextureHandle)>,
+
+    /// The refracted backdrop, captured as the panel starts to open.
+    ///
+    /// Refraction needs to know what is behind the glass, and an always-on-top window
+    /// cannot read what the compositor put there, so it has to be captured off the
+    /// screen. Captured once per open rather than per frame: the panel is only up for a
+    /// few seconds and a capture per frame would be an always-on screen grab.
+    backdrop: Option<egui::TextureHandle>,
 
     system_state: SystemState,
     /// Scroll over the notch adjusts the volume; this turns pixels into wheel notches.
@@ -147,11 +156,13 @@ impl NotchApp {
             hwnd: None,
             attach_reported: false,
             region_reported: false,
+            backdrop_reported: false,
             last_region: None,
             acrylic_ok: false,
             last_frame: Instant::now(),
             last_topmost: Instant::now(),
             art_texture: None,
+            backdrop: None,
             snapshot: Snapshot::default(),
             lyrics_for: None,
             lyrics: LyricsState::None,
@@ -525,6 +536,12 @@ impl eframe::App for NotchApp {
         self.pump_settings(ctx);
         if self.config.show_dock {
             self.dock.show(ctx);
+            // Pinning happens in the dock's own viewport, but the app owns the config
+            // and would otherwise write its copy back over the change.
+            if let Some(pins) = self.dock.take_pins() {
+                self.config.dock_pinned = pins;
+                let _ = self.config.save();
+            }
         }
 
         // The timer takes the same delta as the springs. A dropped frame or a long idle
@@ -552,7 +569,18 @@ impl eframe::App for NotchApp {
         self.geo = Geometry::for_screen(ctx, self.screen, &self.config);
         let geo = Geometry { ..self.geo };
 
-        self.open.set_target(if self.wants_open(&geo) { 1.0 } else { 0.0 });
+        let wants_open = self.wants_open(&geo);
+        // Grab the backdrop on the way open, while the panel is still only the collapsed
+        // pill: capturing once it has grown would photograph the panel's own glass and
+        // refract that, which is a mirror facing a mirror.
+        if wants_open && self.open.value <= 0.02 {
+            self.capture_backdrop(ctx, &geo);
+        } else if !wants_open && self.open.at_rest() {
+            // Let the texture go once the panel is shut, rather than holding a
+            // screen-sized image for the rest of the session.
+            self.backdrop = None;
+        }
+        self.open.set_target(if wants_open { 1.0 } else { 0.0 });
         self.open.step(dt_ms);
         self.sync_window_rect(&geo);
         self.sync_region(&geo);
@@ -719,6 +747,73 @@ impl NotchApp {
 
     pub(crate) fn just_copied(&self) -> bool {
         Instant::now() < self.copied_until
+    }
+
+    /// Captures what is behind the panel and bends it through the glass edge.
+    ///
+    /// Failure is silent and leaves `backdrop` as it was: the panel simply shows the
+    /// compositor's acrylic with no refraction, which is how it looked before this
+    /// existed, and an overlay must not fall over because a screen grab was refused.
+    #[cfg(windows)]
+    fn capture_backdrop(&mut self, ctx: &Context, geo: &Geometry) {
+        let panel = geo.panel_rect(1.0);
+        let scale = ctx.pixels_per_point().max(0.5);
+        // Relative to the *window*, not the monitor. The window is only as wide as the
+        // expanded panel and is itself centred on the monitor, so `panel_rect` hands back
+        // a rect starting at zero: adding the monitor origin captured the top-left corner
+        // of the desktop instead of what is actually behind the glass.
+        let region = platform::PxRect::new(
+            geo.window.x + (panel.left() * scale).round() as i32,
+            geo.window.y + (panel.top() * scale).round() as i32,
+            (panel.width() * scale).round() as i32,
+            (panel.height() * scale).round() as i32,
+        );
+        let captured = crate::ocr::capture(region);
+        if !self.backdrop_reported {
+            self.backdrop_reported = true;
+            crate::diag::diag!(
+                "backdrop {}x{} at {},{}: {}",
+                region.w,
+                region.h,
+                region.x,
+                region.y,
+                match &captured {
+                    Some(_) => "captured",
+                    None => "REFUSED, so the glass shows no refraction",
+                }
+            );
+        }
+        let Some((width, height, mut pixels)) = captured else { return };
+
+        // `BitBlt` hands back BGRA; egui wants RGBA, and a swap missed here shows up as a
+        // blue desktop refracting orange rather than as anything obviously broken.
+        let (chunks, _) = pixels.as_chunks_mut::<4>();
+        for pixel in chunks {
+            pixel.swap(0, 2);
+        }
+
+        let refracted = crate::glass::refract(
+            &pixels,
+            width as usize,
+            height as usize,
+            // Physical pixels, because the capture is: `corner_px` already applies the
+            // scale, so mixing in logical points here would bend a high-DPI panel by a
+            // fraction of the width it should.
+            geo.corner_px(1.0) as f32,
+            crate::glass::REFRACTION_STRENGTH * scale,
+        );
+        if refracted.is_empty() {
+            return;
+        }
+        let image =
+            egui::ColorImage::from_rgba_unmultiplied([width as usize, height as usize], &refracted);
+        self.backdrop =
+            Some(ctx.load_texture("notch-backdrop", image, egui::TextureOptions::LINEAR));
+    }
+
+    /// The refracted backdrop, if one was captured.
+    pub(crate) fn backdrop(&self) -> Option<&egui::TextureHandle> {
+        self.backdrop.as_ref()
     }
 
     pub(crate) fn acrylic_ok(&self) -> bool {

@@ -94,8 +94,8 @@ need a new subsystem. All are now done.
 
 The one headline feature the README promised and v0.1.0 did not have. It is a second
 always-on-top window reusing `platform::` wholesale, so most of the cost is in the
-shell integration rather than the drawing. The window, the magnification and the
-application list are done; pinning, previews and taskbar hiding are not.
+shell integration rather than the drawing. The window, the magnification, the
+application list and pinning are done; previews and taskbar hiding are not.
 
 | Status | Feature | What it needs | Size |
 |---|---|---|---|
@@ -103,7 +103,7 @@ application list are done; pinning, previews and taskbar hiding are not.
 | Done | **Hover magnification** | The existing `Spring` per icon, targeted off cursor distance. `anim.rs` was written for this. | S |
 | Done | **Running apps and icons** | `EnumWindows` filtered to real top-level windows, `GetWindowThreadProcessId` to group by process, `SHGetFileInfo` for the icon. | M |
 | | **Window previews** | DWM thumbnails (`DwmRegisterThumbnail`) — the compositor renders the live preview, so there is no capture loop to pay for. | M |
-| | **Pin and reorder** | Needs settings persistence from Tier 1. | S |
+| Done | **Pin and reorder** | Right-click an icon to pin or unpin it, drag a pinned icon to reorder. Pinned applications lead the row and stay there when nothing is open; clicking one that is not running starts it. Stored as paths in the config. | S |
 | | **Hide the Windows taskbar** | `SHAppBarMessage` with `ABS_AUTOHIDE`, restored on exit. Register as an appbar so maximised windows do not cover the dock. | M |
 
 ## Tier 3 — the features worth stealing
@@ -151,12 +151,16 @@ Done, in the order it was built:
 
 Still to come:
 
-10. **Finishing the dock**: pinned and reordered applications, live window previews via
-    `DwmRegisterThumbnail`, and hiding the Windows taskbar with `SHAppBarMessage`. The
-    dock also always uses the primary display, regardless of the monitor preference.
-11. **Notifications**, after a spike on whether `UserNotificationListener` works
+10. **Pinned and reordered dock applications**, and making the dock honour the monitor
+    preference instead of always sitting on the primary display.
+
+Still to come:
+
+11. **Finishing the dock**: live window previews via `DwmRegisterThumbnail`, and hiding
+    the Windows taskbar with `SHAppBarMessage`.
+12. **Notifications**, after a spike on whether `UserNotificationListener` works
     unpackaged.
-12. **The quick panel**, the per-application audio mixer, and desktop widgets, in
+13. **The quick panel**, the per-application audio mixer, and desktop widgets, in
     whatever order they turn out to matter.
 
 ## Sources

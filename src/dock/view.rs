@@ -15,10 +15,10 @@ use egui::{
 };
 
 use crate::anim::Spring;
-use crate::config::Config;
+use crate::config::{Config, MonitorChoice};
 use crate::platform::{self, PxRect};
 
-use super::{layout, DockBridge, DockItem, Slot};
+use super::{layout, merge, reorder, toggle_pin, DockBridge, DockItem, Slot};
 
 /// The window's title, which is also how its `HWND` is found: eframe does not expose the
 /// raw handle of a child viewport.
@@ -46,6 +46,18 @@ struct State {
     /// Reported once, not on every frame the shape changes.
     region_reported: bool,
     config: Config,
+    /// Where the window was created, in physical pixels. Held so the viewport builder
+    /// stays byte-identical between frames: egui diffs it and would issue its own move
+    /// commands, fighting the `SetWindowPos` that actually follows the monitor.
+    builder_screen: Option<PxRect>,
+    /// The placement last pushed with `SetWindowPos`.
+    placement: Option<PxRect>,
+    /// The row index of the pinned icon being dragged, if any.
+    drag: Option<usize>,
+    /// Set when the user pinned, unpinned or reordered something, so the app can save
+    /// it. The dock cannot save the config itself: the app owns it and would write its
+    /// own copy back over the top.
+    pins: Option<Vec<String>>,
 }
 
 pub struct Dock {
@@ -67,6 +79,10 @@ impl Dock {
                 last_region: None,
                 region_reported: false,
                 config: config.clone(),
+                builder_screen: None,
+                placement: None,
+                drag: None,
+                pins: None,
             })),
         }
     }
@@ -77,6 +93,12 @@ impl Dock {
         }
     }
 
+    /// The pinned list, once, if the dock changed it. Mirrors the settings window, which
+    /// hands its edits back the same way rather than writing the file itself.
+    pub fn take_pins(&self) -> Option<Vec<String>> {
+        self.state.lock().ok().and_then(|mut state| state.pins.take())
+    }
+
     /// Shows the dock viewport. Call every frame while the dock is enabled.
     pub fn show(&self, ctx: &Context) {
         let bridge = Arc::clone(&self.bridge);
@@ -85,13 +107,17 @@ impl Dock {
         // Sized for the widest the row can ever get, because the window is never
         // resized: only the region inside it changes. The work area rather than the whole
         // screen, so the dock sits above the taskbar rather than under it.
-        let screen = platform::primary_work_area();
+        let (screen, height) = {
+            let mut locked = state.lock();
+            let config = locked.as_ref().map(|s| s.config.clone()).unwrap_or_default();
+            let screen = match locked.as_mut().ok() {
+                Some(state) => *state.builder_screen.get_or_insert_with(|| dock_screen(&config)),
+                None => dock_screen(&config),
+            };
+            (screen, config.dock_icon_size + config.dock_magnify + PAD_Y * 2.0)
+        };
         let scale = ctx.pixels_per_point().max(0.5);
         let logical_w = screen.w as f32 / scale;
-        let height = {
-            let config = state.lock().map(|s| s.config.clone()).unwrap_or_default();
-            config.dock_icon_size + config.dock_magnify + PAD_Y * 2.0
-        };
         let y = screen.h as f32 / scale - height;
 
         let builder = ViewportBuilder::default()
@@ -128,11 +154,12 @@ fn frame(ui: &mut Ui, state: &mut State, bridge: &DockBridge) {
     let dt_ms = (now - state.last_frame).as_secs_f32() * 1000.0;
     state.last_frame = now;
 
-    state.items = bridge.items();
+    let config = state.config.clone();
+    state.items = merge(&config.dock_pinned, bridge.items());
 
     let scale = ctx.pixels_per_point().max(0.5);
-    let screen = platform::primary_work_area();
-    let config = state.config.clone();
+    let screen = dock_screen(&config);
+    follow_monitor(state, screen, scale, &config);
 
     // Reveal from the global cursor position, for the same reason the notch does: a
     // region-clipped window sees no pointer outside its shape.
@@ -191,6 +218,43 @@ fn frame(ui: &mut Ui, state: &mut State, bridge: &DockBridge) {
     } else {
         ctx.request_repaint_after(std::time::Duration::from_millis(120));
     }
+}
+
+/// The work area the dock belongs on, per the configured monitor preference.
+///
+/// The work area rather than the monitor bounds, so the dock sits above the taskbar
+/// rather than underneath it.
+fn dock_screen(config: &Config) -> PxRect {
+    match config.monitor {
+        MonitorChoice::Primary => platform::primary_work_area(),
+        MonitorChoice::Cursor => platform::cursor_pos()
+            .map(|(x, y)| platform::work_area_at(x, y))
+            .unwrap_or_else(platform::primary_work_area),
+    }
+}
+
+/// Moves the window onto `screen` when the preference points somewhere else.
+///
+/// The window is created once and never resized, so changing monitor is a move rather
+/// than a rebuild. Only while the dock is shut, for the reason the notch has the same
+/// rule: sliding an open dock sideways onto another display, under a cursor that is
+/// reaching for an icon, is worse than waiting for it to close.
+fn follow_monitor(state: &mut State, screen: PxRect, scale: f32, config: &Config) {
+    let Some(hwnd) = state.hwnd else { return };
+    if state.open.value > 0.01 {
+        return;
+    }
+    let full_h = config.dock_icon_size + config.dock_magnify + PAD_Y * 2.0;
+    let height = (full_h * scale).round() as i32;
+    let want = PxRect::new(screen.x, screen.y + screen.h - height, screen.w, height);
+    if state.placement.is_some_and(|p| !p.differs_from(want)) {
+        return;
+    }
+    platform::set_window_rect(hwnd, want);
+    state.placement = Some(want);
+    // The clip region is in window coordinates, but it is derived from the window's
+    // width and the scale, both of which can differ on the new monitor.
+    state.last_region = None;
 }
 
 /// One-time Win32 setup, once the window exists to be found.
@@ -264,10 +328,37 @@ fn paint(
     let baseline = full_h - PAD_Y + (1.0 - openness) * full_h;
     let alpha = openness.clamp(0.0, 1.0);
 
+    // The same glass as the notch and the launcher, behind the row only: the window
+    // spans the screen, so filling it would put a slab across the whole bottom edge.
+    // These are the bounds `sync_region` clips the window to, in window coordinates.
+    if let (Some(first), Some(last)) = (slots.first(), slots.last()) {
+        let body = Rect::from_min_max(
+            egui::pos2(first.centre - first.size * 0.5 - PAD_Y, baseline - full_h + PAD_Y),
+            egui::pos2(last.centre + last.size * 0.5 + PAD_Y, baseline + PAD_Y),
+        );
+        let tint = crate::config::tint_to_rgba(config.acrylic_tint);
+        crate::glass::surface(
+            ui,
+            body,
+            14,
+            Color32::from_rgba_unmultiplied(
+                tint[0],
+                tint[1],
+                tint[2],
+                (f32::from(tint[3]) * alpha) as u8,
+            ),
+        );
+    }
+
     let items: Vec<DockItem> = state.items.clone();
     let painter = ui.painter().clone();
     let mut activate: Option<isize> = None;
-    let mut tooltip: Option<(f32, String)> = None;
+    let mut tooltip: Option<(f32, String, bool)> = None;
+    let mut toggle: Option<String> = None;
+    let mut launch: Option<String> = None;
+    let mut dropped: Option<(usize, usize)> = None;
+    // Pinned icons lead the row, so their row indices are their indices in the list.
+    let pin_count = items.iter().filter(|i| i.pinned).count();
 
     for (index, slot) in slots.iter().enumerate() {
         let Some(item) = items.get(index) else { continue };
@@ -277,7 +368,27 @@ fn paint(
             egui::pos2(slot.centre - slot.size * 0.5, baseline - slot.size),
             Vec2::splat(slot.size),
         );
-        let resp = ui.interact(rect, ui.scope_id().with(("dock", index)), Sense::click());
+        let resp = ui.interact(rect, ui.scope_id().with(("dock", index)), Sense::click_and_drag());
+
+        // Only pinned icons reorder. The rest are in Z-order, which is a fact about the
+        // desktop rather than a preference, so dragging one would have nowhere to save.
+        if item.pinned && resp.drag_started() {
+            state.drag = Some(index);
+        }
+        if resp.drag_stopped() {
+            if let (Some(from), Some(pos)) = (state.drag.take(), resp.interact_pointer_pos()) {
+                // How many pinned icons the cursor is to the right of, discounting the
+                // dragged one, is exactly the index it should land at.
+                let to = (0..pin_count)
+                    .filter(|&i| i != from && slots.get(i).is_some_and(|s| s.centre < pos.x))
+                    .count();
+                dropped = Some((from, to));
+            }
+        }
+
+        // Dim the icon being dragged, so the drag is visible at all: the row itself is
+        // laid out from the cursor, not from the drag, and does not move with it.
+        let alpha = if state.drag == Some(index) { alpha * 0.45 } else { alpha };
 
         match texture(state, bridge, ui.ctx(), &item.exe_path) {
             Some(id) => {
@@ -319,14 +430,22 @@ fn paint(
         }
 
         if resp.hovered() {
-            tooltip = Some((slot.centre, item.label.clone()));
+            tooltip = Some((slot.centre, item.label.clone(), item.pinned));
+        }
+        if resp.secondary_clicked() {
+            toggle = Some(item.exe_path.clone());
         }
         if resp.clicked() {
-            activate = item.hwnds.first().copied();
+            match item.hwnds.first() {
+                Some(hwnd) => activate = Some(*hwnd),
+                // A pinned application with nothing open: there is no window to raise,
+                // so the click has to start it.
+                None => launch = Some(item.exe_path.clone()),
+            }
         }
     }
 
-    if let Some((x, label)) = tooltip {
+    if let Some((x, label, pinned)) = tooltip {
         let top = baseline - config.dock_icon_size - config.dock_magnify - 2.0;
         painter.text(
             egui::pos2(x, top),
@@ -335,10 +454,39 @@ fn paint(
             FontId::proportional(11.0),
             Color32::from_white_alpha((alpha * 220.0) as u8),
         );
+        // Pinning has no other affordance: without this line nobody finds out the dock
+        // can be pinned at all.
+        painter.text(
+            egui::pos2(x, top - 12.0),
+            Align2::CENTER_BOTTOM,
+            if pinned { "right-click to unpin · drag to reorder" } else { "right-click to pin" },
+            FontId::proportional(9.0),
+            Color32::from_white_alpha((alpha * 120.0) as u8),
+        );
+    }
+
+    if let Some(path) = toggle {
+        let mut pins = state.config.dock_pinned.clone();
+        toggle_pin(&mut pins, &path);
+        state.config.dock_pinned = pins.clone();
+        state.pins = Some(pins);
+    }
+    if let Some((from, to)) = dropped {
+        // The new order is read straight back out of the row: `merge` puts the pinned
+        // path on every pinned item, so the leading `pin_count` of them *are* the stored
+        // list, with any duplicate or empty entry already dropped.
+        let mut pins: Vec<String> =
+            items.iter().filter(|i| i.pinned).map(|i| i.exe_path.clone()).collect();
+        reorder(&mut pins, from, to);
+        state.config.dock_pinned = pins.clone();
+        state.pins = Some(pins);
     }
 
     if let Some(hwnd) = activate {
         bridge.activate(hwnd);
+    }
+    if let Some(path) = launch {
+        let _ = crate::launcher::launch(&path);
     }
 }
 
