@@ -8,6 +8,7 @@ mod config;
 mod diag;
 mod dock;
 mod hotkey;
+mod launcher;
 mod lyrics;
 mod media;
 mod platform;

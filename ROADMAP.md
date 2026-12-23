@@ -169,3 +169,5 @@ Still to come:
 | Privacy indicator | Done |
 
 | System monitor | Done |
+
+| Launcher | Done |

@@ -102,6 +102,15 @@ fn run(
     // Slot index plus one, so that id 0 is never used.
     let mut registered: Vec<bool> =
         initial.iter().enumerate().map(|(i, h)| register(i as i32 + 1, *h)).collect();
+    // A combination another application already owns is refused, and the only symptom
+    // is a hotkey that quietly does nothing, so say which ones were taken.
+    for (slot, taken) in registered.iter().enumerate() {
+        if !taken && initial.get(slot).copied().flatten().is_some() {
+            crate::diag::diag!(
+                "hotkey slot {slot} refused: the combination is already owned by another application"
+            );
+        }
+    }
 
     loop {
         let mut msg = MSG::default();
@@ -149,6 +158,9 @@ fn run(
                 }
             }
             registered[slot] = register(id, next);
+            if !registered[slot] && next.is_some() {
+                crate::diag::diag!("hotkey slot {slot} refused on change: already in use");
+            }
         }
         if disconnected {
             break;

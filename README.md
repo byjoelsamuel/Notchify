@@ -50,6 +50,12 @@ back.
 **Text capture.** Drag a rectangle over anything on screen and the text in it goes on your
 clipboard, using the OCR engine Windows already ships.
 
+**Launcher.** `Ctrl+Alt+Space`, or the magnifier in the panel, opens a search box over
+the middle of the screen. Type part of an application's name and press Enter. Matching is
+by subsequence, so "vsc" finds Visual Studio Code, with letters that start a word counting
+for more than letters in the middle. The index is the Start Menu, read once in the
+background at startup.
+
 **The dock.** Running applications grouped by process, magnifying under the cursor,
 revealed by moving the cursor to the bottom edge of the screen. Click an icon to bring that
 window forward.
@@ -75,6 +81,7 @@ each one needs.
 | Show the dock | Cursor to the bottom edge of the screen |
 | Focus an application | Click its dock icon |
 | Capture text | `Ctrl+Alt+O`, then drag a rectangle. Escape cancels |
+| Launch an application | `Ctrl+Alt+Space`, or the magnifier. Arrows and Enter; Escape cancels |
 | Settings, quit | The tray menu |
 
 ## Configuration
@@ -82,7 +89,7 @@ each one needs.
 Everything lives in `%APPDATA%\Notchify\config.json`, and the settings window in the tray
 menu edits the same file. Changes apply as you make them.
 
-Panel and dock sizing, hover margins, clock format, which monitor to use, both hotkeys,
+Panel and dock sizing, hover margins, clock format, which monitor to use, all three hotkeys,
 timer lengths, clipboard depth, the acrylic tint, and the lyric and album-art toggles.
 
 A missing or malformed file falls back to defaults rather than refusing to start, values

@@ -24,6 +24,7 @@ use crate::timer::{Durations, Timer};
 /// Hotkey slots, in the order `Config::hotkeys` returns them.
 const HOTKEY_PANEL: usize = 0;
 const HOTKEY_CAPTURE: usize = 1;
+const HOTKEY_LAUNCHER: usize = 2;
 
 /// How far a horizontal drag must travel to count as a swipe, in logical points.
 const SWIPE_POINTS: f32 = 48.0;
@@ -45,6 +46,7 @@ pub struct NotchApp {
     clipboard: ClipboardBridge,
     dock: Dock,
     selection: Selection,
+    launcher: crate::launcher::Launcher,
     /// A recognition in flight. Running it on the UI thread would hitch the overlay for
     /// as long as the engine takes, which on a large region is a visible stutter.
     capture: Option<std::sync::mpsc::Receiver<Option<String>>>,
@@ -131,6 +133,7 @@ impl NotchApp {
             clipboard,
             dock,
             selection: Selection::new(),
+            launcher: crate::launcher::Launcher::new(),
             capture: None,
             system_state: SystemState::default(),
             scroll: ScrollSteps::default(),
@@ -375,8 +378,9 @@ impl NotchApp {
     /// Adopts an edited config, redoing the Win32 work that depends on its values.
     fn apply_config(&mut self, next: Config) {
         let tint_changed = next.acrylic_tint != self.config.acrylic_tint;
-        let hotkey_changed =
-            next.hotkey != self.config.hotkey || next.capture_hotkey != self.config.capture_hotkey;
+        let hotkey_changed = next.hotkey != self.config.hotkey
+            || next.capture_hotkey != self.config.capture_hotkey
+            || next.launcher_hotkey != self.config.launcher_hotkey;
         // Only follow the stored pin when the window actually changed it. Otherwise
         // nudging a slider would un-pin a panel the user had pinned from the notch.
         if next.start_pinned != self.config.start_pinned {
@@ -393,6 +397,7 @@ impl NotchApp {
             let keys = self.config.hotkeys();
             self.hotkey.set(HOTKEY_PANEL, keys[HOTKEY_PANEL]);
             self.hotkey.set(HOTKEY_CAPTURE, keys[HOTKEY_CAPTURE]);
+            self.hotkey.set(HOTKEY_LAUNCHER, keys[HOTKEY_LAUNCHER]);
         }
         self.dock.set_config(&self.config);
         // A no-op when the mode has not changed, and a full reset when it has, since a
@@ -512,6 +517,10 @@ impl eframe::App for NotchApp {
         if self.hotkey.pressed(HOTKEY_CAPTURE) {
             self.selection.begin();
         }
+        if self.config.show_launcher && self.hotkey.pressed(HOTKEY_LAUNCHER) {
+            self.launcher.begin();
+        }
+        self.launcher.show(ctx);
         self.pump_capture(ctx);
         self.pump_settings(ctx);
         if self.config.show_dock {
@@ -627,6 +636,11 @@ impl NotchApp {
         } else {
             self.timer.reset();
         }
+    }
+
+    /// Opens the launcher window.
+    pub(crate) fn open_launcher(&mut self) {
+        self.launcher.begin();
     }
 
     pub(crate) fn view(&self) -> PanelView {

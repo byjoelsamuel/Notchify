@@ -247,6 +247,21 @@ fn draw_expanded(ui: &mut Ui, panel: Rect, alpha: f32, app: &mut NotchApp) -> Ac
         app.toggle_pin();
     }
 
+    // The launcher, left of the view toggle. It has a hotkey, but a hotkey nobody has
+    // been told about is not a way in, so it gets somewhere to click as well.
+    if app.config().show_launcher {
+        let rect = Rect::from_min_size(
+            Vec2::new(inner.max.x - 68.0, inner.min.y - 2.0).to_pos2(),
+            Vec2::splat(20.0),
+        );
+        let resp = ui.interact(rect, ui.scope_id().with("launcher"), Sense::click());
+        let tone = fade(if resp.hovered() { TEXT } else { TEXT_FAINT }, alpha);
+        icons::search(&ui.painter_at(panel), rect, tone);
+        if resp.clicked() {
+            app.open_launcher();
+        }
+    }
+
     // The view toggle sits immediately left of the pin.
     if app.config().clipboard_history {
         let view_rect = Rect::from_min_size(

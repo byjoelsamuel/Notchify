@@ -110,3 +110,15 @@ pub fn note(painter: &Painter, rect: Rect, color: Color32) {
     );
     painter.circle_filled(Pos2::new(stem_x - rect.width() * 0.10, c.y + h * 0.6), 2.2, color);
 }
+
+/// A magnifier, for the launcher.
+pub fn search(painter: &Painter, rect: Rect, color: Color32) {
+    let c = rect.center();
+    let r = rect.width() * 0.22;
+    let centre = c - egui::Vec2::splat(r * 0.3);
+    painter.circle_stroke(centre, r, Stroke::new(1.4, color));
+    // The handle runs out of the glass at the usual forty-five degrees.
+    let start = centre + egui::Vec2::splat(r * 0.72);
+    let end = centre + egui::Vec2::splat(r * 1.55);
+    painter.line_segment([start, end], Stroke::new(1.4, color));
+}

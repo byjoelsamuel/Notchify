@@ -42,6 +42,8 @@ pub struct Config {
     pub hotkey: String,
     /// Combination that starts a screen-region text capture, or empty for none.
     pub capture_hotkey: String,
+    pub launcher_hotkey: String,
+    pub show_launcher: bool,
 
     // Panel content
     pub show_lyrics: bool,
@@ -96,6 +98,10 @@ impl Default for Config {
             // Deliberately obscure: a global hotkey takes the combination away from
             // every application, and Ctrl+Shift+T reopens a closed tab in every browser.
             capture_hotkey: "Ctrl+Alt+O".into(),
+            // Ctrl+Space is taken by IME switching on a lot of machines, and Alt+Space
+            // already opens the panel, so the launcher gets its own combination.
+            launcher_hotkey: "Ctrl+Alt+Space".into(),
+            show_launcher: true,
             show_lyrics: true,
             show_album_art: true,
             tint_from_art: true,
@@ -199,8 +205,12 @@ impl Config {
     }
 
     /// The parsed hotkeys, in the order the bridge registers them.
-    pub fn hotkeys(&self) -> [Option<crate::hotkey::Hotkey>; 2] {
-        [crate::hotkey::parse(&self.hotkey), crate::hotkey::parse(&self.capture_hotkey)]
+    pub fn hotkeys(&self) -> [Option<crate::hotkey::Hotkey>; 3] {
+        [
+            crate::hotkey::parse(&self.hotkey),
+            crate::hotkey::parse(&self.capture_hotkey),
+            crate::hotkey::parse(&self.launcher_hotkey),
+        ]
     }
 
     pub fn collapsed(&self) -> (f32, f32) {
