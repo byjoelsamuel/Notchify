@@ -113,7 +113,20 @@ cargo run --release --target x86_64-pc-windows-msvc
 ```
 
 That needs the Visual Studio Build Tools with the Desktop development with C++ workload for
-the linker. Cross-compiling from Linux instead:
+the linker.
+
+On Windows *without* an MSVC linker, build against the GNU toolchain end to end. Naming the
+target is not enough on its own: build scripts and proc macros are compiled for the host
+triple, so an MSVC-hosted toolchain still reaches for `link.exe` and fails on the first
+dependency. Select the toolchain, not just the target, and put mingw-w64 on `PATH` for
+`x86_64-w64-mingw32-gcc` and `dlltool`:
+
+```
+winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT
+cargo +stable-x86_64-pc-windows-gnu test
+```
+
+Cross-compiling from Linux instead:
 
 ```
 sudo apt install gcc-mingw-w64-x86-64
