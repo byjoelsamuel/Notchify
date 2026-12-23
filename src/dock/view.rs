@@ -43,6 +43,8 @@ struct State {
     open: Spring,
     last_frame: Instant,
     last_region: Option<PxRect>,
+    /// Reported once, not on every frame the shape changes.
+    region_reported: bool,
     config: Config,
 }
 
@@ -63,6 +65,7 @@ impl Dock {
                 open: Spring::with_constants(0.0, 210.0, 28.0),
                 last_frame: Instant::now(),
                 last_region: None,
+                region_reported: false,
                 config: config.clone(),
             })),
         }
@@ -198,8 +201,12 @@ fn attach(state: &mut State) {
     let Some(hwnd) = state.hwnd.or_else(|| platform::find_own_window(TITLE)) else { return };
     state.hwnd = Some(hwnd);
     platform::make_overlay_window(hwnd);
-    platform::apply_acrylic(hwnd, state.config.acrylic_tint);
+    let transparent = platform::apply_acrylic(hwnd, state.config.acrylic_tint);
     state.styled = true;
+    crate::diag::diag!(
+        "dock attached hwnd {hwnd:#x}; transparency {}",
+        if transparent { "on" } else { "REFUSED by the compositor" }
+    );
 }
 
 /// Clips the window to the row's bounding box, so the rest of the bottom of the screen
@@ -228,10 +235,19 @@ fn sync_region(state: &mut State, slots: &[Slot], scale: f32, openness: f32, con
     if state.last_region == Some(region) {
         return;
     }
-    if region.w == 0 || region.h == 0 {
-        platform::clip_to_rounded_rect(hwnd, PxRect::new(0, 0, 0, 0), 0);
+    let shaped = if region.w == 0 || region.h == 0 {
+        platform::clip_to_rounded_rect(hwnd, PxRect::new(0, 0, 0, 0), 0)
     } else {
-        platform::clip_to_rounded_rect(hwnd, region, (14.0 * scale).round() as i32);
+        platform::clip_to_rounded_rect(hwnd, region, (14.0 * scale).round() as i32)
+    };
+    if !state.region_reported {
+        state.region_reported = true;
+        crate::diag::diag!(
+            "dock first shape {}x{}: {}",
+            region.w,
+            region.h,
+            if shaped { "applied" } else { "REFUSED, so the dock window stays a full-width bar" }
+        );
     }
     state.last_region = Some(region);
 }

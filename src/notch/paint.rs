@@ -173,7 +173,7 @@ fn draw_collapsed(ui: &Ui, panel: Rect, alpha: f32, app: &NotchApp) {
         painter.text(
             egui::pos2(panel.left() + 10.0, panel.center().y),
             Align2::LEFT_CENTER,
-            mmss(secs * 1000),
+            mmss(secs),
             FontId::proportional(10.0),
             fade(if timer.running { TEXT_DIM } else { TEXT_FAINT }, alpha),
         );
@@ -467,7 +467,7 @@ fn draw_timer(ui: &mut Ui, clip: Rect, header: Rect, alpha: f32, app: &mut Notch
     let label = if idle {
         "Focus".to_string()
     } else {
-        format!("{}  {}", mmss(timer.display_secs(&durations) as u64 * 1000), timer.phase.label())
+        format!("{}  {}", mmss(timer.display_secs(&durations) as u64), timer.phase.label())
     };
     painter.text(
         egui::pos2(centre.x + radius + 6.0, centre.y),

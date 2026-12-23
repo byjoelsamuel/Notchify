@@ -55,6 +55,9 @@ pub struct NotchApp {
     pinned: bool,
 
     hwnd: Option<isize>,
+    /// Diagnostics are written once each, not on every frame that retries.
+    attach_reported: bool,
+    region_reported: bool,
     /// Last region applied, to avoid a GDI call on every frame when nothing moved.
     last_region: Option<platform::PxRect>,
     acrylic_ok: bool,
@@ -139,6 +142,8 @@ impl NotchApp {
             copied_until: Instant::now(),
             open: Spring::with_constants(0.0, 210.0, 28.0),
             hwnd: None,
+            attach_reported: false,
+            region_reported: false,
             last_region: None,
             acrylic_ok: false,
             last_frame: Instant::now(),
@@ -156,13 +161,40 @@ impl NotchApp {
         if self.hwnd.is_some() {
             return;
         }
-        let Ok(handle) = frame.window_handle() else { return };
-        let RawWindowHandle::Win32(w) = handle.as_raw() else { return };
+        let Ok(handle) = frame.window_handle() else {
+            self.report_attach_failure("eframe returned no window handle");
+            return;
+        };
+        let RawWindowHandle::Win32(w) = handle.as_raw() else {
+            self.report_attach_failure("the window handle was not a Win32 one");
+            return;
+        };
 
         let hwnd = w.hwnd.get();
         platform::make_overlay_window(hwnd);
         self.acrylic_ok = platform::apply_acrylic(hwnd, self.config.acrylic_tint);
         self.hwnd = Some(hwnd);
+        crate::diag::diag!(
+            "attached hwnd {hwnd:#x}; transparency {}",
+            if self.acrylic_ok {
+                "on"
+            } else {
+                "REFUSED by the compositor, so the panel is painted opaque"
+            }
+        );
+    }
+
+    /// Reports a failure to attach, once, however many frames go by without a handle.
+    ///
+    /// Worth recording because every Win32 effect hangs off this handle: with no
+    /// handle there is no shaping and no transparency, and the symptom is a plain
+    /// black rectangle that looks identical to the compositor refusing the blur.
+    fn report_attach_failure(&mut self, why: &str) {
+        if self.attach_reported {
+            return;
+        }
+        self.attach_reported = true;
+        crate::diag::diag!("no window handle: {why}; the overlay cannot be shaped");
     }
 
     /// Decides whether the panel should be open, from the global cursor position.
@@ -417,7 +449,19 @@ impl NotchApp {
         if self.last_region == Some(rect) {
             return;
         }
-        platform::clip_to_rounded_rect(hwnd, rect, geo.corner_px(self.open.value));
+        let shaped = platform::clip_to_rounded_rect(hwnd, rect, geo.corner_px(self.open.value));
+        if !self.region_reported {
+            self.region_reported = true;
+            crate::diag::diag!(
+                "first shape {}x{} at {},{} (scale {:.2}): {}",
+                rect.w,
+                rect.h,
+                rect.x,
+                rect.y,
+                geo.scale,
+                if shaped { "applied" } else { "REFUSED, so the whole window stays visible" }
+            );
+        }
         self.last_region = Some(rect);
     }
 }

@@ -8,7 +8,9 @@ pub fn apply_acrylic(_hwnd: isize, _tint: u32) -> bool {
     false
 }
 
-pub fn clip_to_rounded_rect(_hwnd: isize, _r: PxRect, _radius: i32) {}
+pub fn clip_to_rounded_rect(_hwnd: isize, _r: PxRect, _radius: i32) -> bool {
+    false
+}
 
 pub fn clear_clip(_hwnd: isize) {}
 

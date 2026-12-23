@@ -5,6 +5,7 @@
 mod anim;
 mod clipboard;
 mod config;
+mod diag;
 mod dock;
 mod hotkey;
 mod lyrics;
@@ -36,6 +37,15 @@ fn main() -> eframe::Result<()> {
             .and_then(|(x, y)| platform::monitor_containing(&platform::monitors(), x, y))
             .unwrap_or_else(platform::primary_screen),
     };
+    diag::log(format_args!(
+        "notchify {} starting; screen {}x{} at {},{}",
+        env!("CARGO_PKG_VERSION"),
+        screen.w,
+        screen.h,
+        screen.x,
+        screen.y
+    ));
+
     let scale = platform::system_scale();
     let logical_w = screen.w as f32 / scale;
     // Positions are logical points measured from the virtual desktop origin, so a

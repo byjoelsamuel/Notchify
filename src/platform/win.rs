@@ -6,7 +6,8 @@ use windows::core::{s, BOOL};
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{
-    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    DwmEnableBlurBehindWindow, DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND,
 };
 use windows::Win32::Graphics::Gdi::{
     CreateRectRgn, CreateRoundRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW,
@@ -92,7 +93,40 @@ pub fn apply_acrylic(hwnd: isize, tint: u32) -> bool {
             pv_data: &mut policy as *mut _ as *mut c_void,
             cb_data: std::mem::size_of::<AccentPolicy>(),
         };
-        set_attr(as_hwnd(hwnd), &mut data).as_bool()
+        if set_attr(as_hwnd(hwnd), &mut data).as_bool() {
+            return true;
+        }
+
+        // The compositor refused the acrylic. Fall back to plain per-pixel alpha, which
+        // is what actually makes the window transparent: an ordinary window is
+        // composited as opaque, so without one of these the parts the panel does not
+        // paint come out black rather than showing the desktop.
+        enable_per_pixel_alpha(hwnd)
+    }
+}
+
+/// Enables per-pixel alpha on a window without blurring anything behind it.
+///
+/// `DwmEnableBlurBehindWindow` with an empty blur region is the long-standing way to
+/// ask DWM to respect the alpha channel of a window it would otherwise composite as
+/// opaque. Returns false if DWM declines, in which case the caller paints an opaque
+/// panel instead and the overlay still works, just without the glass.
+fn enable_per_pixel_alpha(hwnd: isize) -> bool {
+    unsafe {
+        let region = CreateRectRgn(0, 0, -1, -1);
+        if region.is_invalid() {
+            return false;
+        }
+        let blur = DWM_BLURBEHIND {
+            dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+            fEnable: true.into(),
+            hRgnBlur: region,
+            fTransitionOnMaximized: false.into(),
+        };
+        let ok = DwmEnableBlurBehindWindow(as_hwnd(hwnd), &blur).is_ok();
+        // DWM copies the region, so this one is ours to free either way.
+        let _ = DeleteObject(region.into());
+        ok
     }
 }
 
@@ -123,7 +157,8 @@ pub fn round_window_corners(hwnd: isize) {
 /// mid-animation, but Windows only draws and only hit-tests inside the region. Clicks
 /// outside it reach whatever is behind, and the acrylic blur is clipped to the shape
 /// instead of covering a large transparent rectangle.
-pub fn clip_to_rounded_rect(hwnd: isize, r: PxRect, radius: i32) {
+#[must_use]
+pub fn clip_to_rounded_rect(hwnd: isize, r: PxRect, radius: i32) -> bool {
     unsafe {
         // The region is consumed by SetWindowRgn on success, so it must not be deleted
         // here. CreateRoundRectRgn's right/bottom bounds are exclusive.
@@ -144,13 +179,15 @@ pub fn clip_to_rounded_rect(hwnd: isize, r: PxRect, radius: i32) {
             )
         };
         if rgn.is_invalid() {
-            return;
+            return false;
         }
         if SetWindowRgn(as_hwnd(hwnd), Some(rgn), true) == 0 {
-            // Ownership was not transferred, so the region would otherwise leak — and
+            // Ownership was not transferred, so the region would otherwise leak, and
             // this runs whenever the shape changes, so a leak here is not small.
             let _ = DeleteObject(rgn.into());
+            return false;
         }
+        true
     }
 }
 
