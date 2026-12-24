@@ -93,10 +93,16 @@ jobs:
 
   evoker:
     name: Build and attach Evoker
-    runs-on: ubuntu-latest
+    # A Windows runner, not Linux. Stamping the icon and version resources onto the
+    # exe goes through Wine when electron-builder cross-builds, and the Ubuntu runner
+    # has none; building where the binary is meant to run avoids the question.
+    runs-on: windows-latest
     # The first job creates the release; this one adds to it, so it has to wait.
     needs: [check, release]
     if: needs.check.outputs.publish == 'true'
+    defaults:
+      run:
+        shell: bash
     env:
       TAG: ${{ needs.check.outputs.tag }}
     steps:
@@ -106,8 +112,6 @@ jobs:
         with:
           node-version: "22"
 
-      # Cross-building the Windows binary from Linux: electron-builder fetches the
-      # Windows Electron archive itself, so no Windows runner is needed.
       - name: Build the portable exe
         working-directory: evoker
         run: |
