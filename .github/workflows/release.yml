@@ -1,16 +1,56 @@
 name: Release
 
+# Releasing is "bump the version and push". On main, if the version in Cargo.toml has
+# no release yet, both Windows binaries are built and published under v<version>. A
+# manual run re-uploads them to the current version's release.
+#
+# This deliberately does not trigger on a tag. Pushing a tag is not something every
+# session can do, and a release that needs a step nobody can take is not a release.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  check:
+    name: Decide whether to publish
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.read.outputs.tag }}
+      publish: ${{ steps.read.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$tag is already released. Bump version in Cargo.toml to publish a new one."
+          fi
+
   release:
     name: Build and publish
     runs-on: ubuntu-latest
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -28,30 +68,37 @@ jobs:
       - name: Build
         run: cargo build --release
 
-      - name: Name the artifact after the tag
+      - name: Name the artifact after the version
         run: |
           cp target/x86_64-pc-windows-gnu/release/notchify.exe \
-             "notchify-${GITHUB_REF_NAME}-x86_64-windows.exe"
-          sha256sum "notchify-${GITHUB_REF_NAME}-x86_64-windows.exe" \
-            > "notchify-${GITHUB_REF_NAME}-x86_64-windows.exe.sha256"
+             "notchify-${TAG}-x86_64-windows.exe"
+          sha256sum "notchify-${TAG}-x86_64-windows.exe" \
+            > "notchify-${TAG}-x86_64-windows.exe.sha256"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "Notchify ${GITHUB_REF_NAME}" \
-            --notes-file .github/release-notes.md \
-            --prerelease \
-            "notchify-${GITHUB_REF_NAME}-x86_64-windows.exe" \
-            "notchify-${GITHUB_REF_NAME}-x86_64-windows.exe.sha256"
+          files="notchify-${TAG}-x86_64-windows.exe notchify-${TAG}-x86_64-windows.exe.sha256"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber $files
+          else
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Notchify ${TAG}" \
+              --notes-file .github/release-notes.md \
+              --prerelease \
+              $files
+          fi
 
   evoker:
     name: Build and attach Evoker
     runs-on: ubuntu-latest
     # The first job creates the release; this one adds to it, so it has to wait.
-    needs: release
+    needs: [check, release]
+    if: needs.check.outputs.publish == 'true'
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -74,6 +121,7 @@ jobs:
         run: |
           exe=$(ls dist/Evoker-*-win-x64.exe)
           sha256sum "$exe" > "$exe.sha256"
-          gh release upload "${GITHUB_REF_NAME}" \
-            --repo "${GITHUB_REPOSITORY}" \
+          gh release upload "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber \
             "$exe" "$exe.sha256"

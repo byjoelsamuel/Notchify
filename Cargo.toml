@@ -1,6 +1,6 @@
 [package]
 name = "notchify"
-version = "0.1.2"
+version = "0.3.0"
 edition = "2021"
 description = "A notch and dock for Windows 11"
 license = "MIT"

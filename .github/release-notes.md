@@ -9,7 +9,8 @@ Two builds, two different takes on the same idea. Pick one.
 `Evoker-*-win-x64.exe` — the Electron build. Settings live in `%APPDATA%\Evoker`.
 
 A panel hangs from the top edge and expands when the cursor comes near; a dock rises
-from the bottom edge. Six pages down the left rail:
+from the bottom edge. Page through it with the arrow keys, the dots, the side arrows,
+or a sideways scroll:
 
 | Page | What is on it |
 | --- | --- |
@@ -18,6 +19,7 @@ from the bottom edge. Six pages down the left rail:
 | Focus | Countdown, Pomodoro with its own cycle, stopwatch |
 | Daily | Tasks, calendar, clipboard history, file shelf |
 | Stage | Snap a named window into a region, or tile up to four at once |
+| Settings | Everything configurable, reached by the gear |
 | Control | Brightness, volume, and shortcuts to the settings Windows buries |
 | Ask | A question answered by your own API key |
 
@@ -46,6 +48,23 @@ region OCR, and an application launcher on Ctrl+Alt+Space.
 Roughly 6 MB against Evoker's 71 MB, at the cost of a smaller feature set and a plainer
 interface.
 
+## New in 0.3.0
+
+The interface is now dark glass: translucent slabs with a lit top edge and a soft
+shadow, in place of the angular first draft. The palette and the motion are unchanged.
+
+Navigation is paged rather than tabbed, and the incoming page enters from the side it
+sits on, so the movement agrees with the dots.
+
+Desktop widgets are new. A clock with battery, weather, a greeting, a calendar and your
+open tasks, each its own window; drag one to move it and the position is remembered.
+They sit on the wallpaper rather than above it, so an open window covers them. Turn
+them on under Settings.
+
+The dock is rebuilt around a dot-matrix clock, media controls, the day's arc and a
+battery ring. Focus gains a block scale that sets the length while stopped and drains
+while running.
+
 ## Known limits
 
 - Neither build is signed.
@@ -57,3 +76,7 @@ interface.
   Hovering it does not.
 - Stage cannot move every window. Some, mostly elevated ones, refuse a resize from an
   ordinary process, and the panel says so when that happens.
+
+The glass is tinted and lit rather than genuinely blurred: `backdrop-filter` composites
+only within its own window, and the wallpaper behind a transparent window is not part
+of that.

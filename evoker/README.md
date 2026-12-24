@@ -9,7 +9,7 @@ Persona 3 Reload; no game assets are used.
 
 ## Install
 
-Download `Evoker-0.1.0-win-x64.exe` from the releases page and run it. Nothing is
+Download `Evoker-0.3.0-win-x64.exe` from the releases page and run it. Nothing is
 installed; settings live in `%APPDATA%\Evoker\evoker.json`, and deleting that file is a
 full reset.
 

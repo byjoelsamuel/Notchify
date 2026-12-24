@@ -1,7 +1,7 @@
 {
   "name": "evoker",
   "productName": "Evoker",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "A notch and dock for Windows, themed after Persona 3 Reload.",
   "main": "src/main/main.js",
   "private": true,
