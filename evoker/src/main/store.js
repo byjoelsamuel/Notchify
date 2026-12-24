@@ -34,6 +34,8 @@ const DEFAULTS = {
   clipboardLimit: 25,
   mediaStyle: 'vinyl',
   wideHome: false,
+  widgetsOn: ['clock', 'weather', 'greeting'],
+  widgets: {},
   shelf: [],
   // Location-driven widgets
   weatherLat: null,

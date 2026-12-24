@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 
 const { Overlays } = require('./windows');
+const { Widgets } = require('./widgets');
 const { Store } = require('./store');
 const { SystemBridge } = require('./services/bridge');
 const net = require('./services/net');
@@ -25,6 +26,7 @@ app.disableHardwareAcceleration();
 const store = new Store();
 const bridge = new SystemBridge();
 const overlays = new Overlays();
+const widgets = new Widgets(store);
 let tray = null;
 
 /** Clipboard history, newest first, in memory only. */
@@ -107,6 +109,10 @@ function wireIpc() {
   ipcMain.handle('settings:set', (_e, patch) => {
     const next = store.set(patch || {});
     overlays.send('settings', next);
+    widgets.send('settings', next);
+    // A change to which widgets are on has to create or close windows, not just
+    // repaint the ones already open.
+    if (patch && patch.widgetsOn) widgets.sync();
     return next;
   });
 
@@ -231,10 +237,14 @@ function addToShelf(paths) {
 
 app.whenReady().then(() => {
   overlays.create();
+  widgets.sync();
   wireIpc();
   buildTray();
 
-  bridge.on('state', (state) => overlays.send('state', state));
+  bridge.on('state', (state) => {
+    overlays.send('state', state);
+    widgets.send('state', state);
+  });
   bridge.start();
 
   setInterval(pollClipboard, 600);
@@ -243,6 +253,7 @@ app.whenReady().then(() => {
   // widget having to wait a round trip before it can draw anything.
   setTimeout(() => {
     overlays.send('settings', store.get());
+    widgets.send('settings', store.get());
     overlays.send('clipboard', clips);
   }, 400);
 });
@@ -250,5 +261,6 @@ app.whenReady().then(() => {
 app.on('window-all-closed', (event) => event.preventDefault());
 app.on('before-quit', () => {
   bridge.stop();
+  widgets.destroy();
   overlays.destroy();
 });

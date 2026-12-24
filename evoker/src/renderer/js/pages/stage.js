@@ -64,7 +64,7 @@ export function mount(ctx) {
   let selected = null;
 
   const listHost = html('div', 'scroll');
-  listHost.style.cssText = 'height:252px;padding-right:4px';
+  listHost.style.cssText = 'height:214px;padding-right:4px';
 
   const zoneGrid = html('div');
   zoneGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px';
@@ -104,7 +104,7 @@ export function mount(ctx) {
   tileRow.style.cssText = 'gap:5px;margin-top:10px;flex-wrap:wrap';
   for (const [label, count] of [['Tile 2', 2], ['Tile 3', 3], ['Tile 4', 4]]) {
     const button = html('button', 'btn');
-    button.append(html('span', null, label));
+    button.textContent = label;
     button.title = `Lay the first ${count} windows out together`;
     button.addEventListener('click', async () => {
       const chosen = windows.slice(0, count).map((w) => w.hwnd);

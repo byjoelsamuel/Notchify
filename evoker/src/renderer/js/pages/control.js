@@ -50,7 +50,7 @@ export function mount(ctx) {
   volumeRow.style.cssText = 'gap:6px;margin-top:9px';
   for (const [text, delta] of [['\u2212 5', -5], ['\u2212 1', -1], ['+ 1', 1], ['+ 5', 5]]) {
     const button = html('button', 'btn');
-    button.append(html('span', null, text));
+    button.textContent = text;
     button.addEventListener('click', () => ctx.api.volume(delta));
     volumeRow.append(button);
   }
@@ -71,7 +71,7 @@ export function mount(ctx) {
   shortcutGrid.style.marginTop = '9px';
   for (const [label, action] of SHORTCUTS) {
     const button = html('button', 'btn');
-    button.append(html('span', null, label));
+    button.textContent = label;
     button.style.textAlign = 'center';
     button.addEventListener('click', () => ctx.api.power(action));
     shortcutGrid.append(button);

@@ -1,15 +1,20 @@
-import { el, html, fill, mmss, hmsms, ring, icon, PATHS } from '../util.js';
+import { el, html, fill, mmss, hmsms, icon, PATHS } from '../util.js';
 
 /**
- * Focus: a countdown, a Pomodoro cycle and a stopwatch, behind one clock face.
+ * Focus: a countdown, a Pomodoro cycle and a stopwatch behind one face.
  *
- * All three are the same thing on screen, so they share one ring and one readout and
- * differ only in which direction the number moves and what happens when it lands. The
- * elapsed time is held as a wall-clock start plus an accumulated total rather than a
- * tick count, so a dropped frame or a sleeping machine does not lose minutes.
+ * All three are the same thing on screen and differ only in which way the number
+ * moves and what happens when it lands, so they share the readout and the block
+ * scale. Elapsed time is held as a wall-clock start plus an accumulated total rather
+ * than a tick count, so a dropped frame or a sleeping machine cannot lose minutes.
  */
 
 const MODES = ['Timer', 'Pomodoro', 'Stopwatch'];
+
+/** The scale runs to an hour. Twenty blocks puts each one at three minutes, which is
+ *  fine enough to set a useful length and coarse enough to hit with a mouse. */
+const BLOCKS = 20;
+const BLOCK_MINUTES = 3;
 
 export function mount(ctx) {
   const page = el('page-focus');
@@ -17,23 +22,17 @@ export function mount(ctx) {
   let running = false;
   let startedAt = 0;
   let accumulated = 0;
-  /** Countdown length for Timer, and the current phase's length for Pomodoro. */
   let target = 25 * 60 * 1000;
   let phase = 'work';
   let completed = 0;
 
-  const ringHost = html('div', 'focus-ring');
-  const readout = html('div', 'big');
-  readout.style.fontSize = '52px';
-  const phaseLabel = html('div', 'title');
-  const cycleLabel = html('div', 'faint');
-  cycleLabel.style.fontSize = '10px';
+  /* --------------------------------------------------------------- Header */
 
   const modeRow = html('div', 'row');
   modeRow.style.gap = '4px';
   const modeButtons = MODES.map((name, index) => {
     const button = html('button', 'btn');
-    button.append(html('span', null, name));
+    button.textContent = name;
     button.addEventListener('click', () => {
       mode = index;
       reset();
@@ -43,49 +42,113 @@ export function mount(ctx) {
   });
   fill(modeRow, modeButtons);
 
-  const playButton = html('button', 'icon-btn');
-  playButton.addEventListener('click', () => (running ? pause() : start()));
+  const startButton = html('button', 'btn on');
+  startButton.style.cssText = 'padding:7px 22px;font-weight:700';
+  startButton.addEventListener('click', () => (running ? pause() : start()));
+
   const resetButton = html('button', 'icon-btn');
   resetButton.append(icon(PATHS.reset));
+  resetButton.title = 'Reset';
   resetButton.addEventListener('click', () => {
     reset();
     draw();
   });
 
-  const presetRow = html('div', 'row');
-  presetRow.style.gap = '5px';
-  const presets = [5, 10, 15, 25, 45, 60];
-  fill(
-    presetRow,
-    presets.map((minutes) => {
-      const button = html('button', 'btn');
-      button.append(html('span', null, `${minutes}m`));
-      button.addEventListener('click', () => {
-        mode = 0;
-        target = minutes * 60 * 1000;
-        reset();
-        start();
-      });
-      return button;
-    })
-  );
+  const header = html('div', 'row');
+  header.style.cssText = 'gap:8px;margin-bottom:12px';
+  const spacer = html('div');
+  spacer.style.flex = '1';
+  fill(header, [modeRow, spacer, resetButton, startButton]);
 
-  const controls = html('div', 'row');
-  controls.style.gap = '8px';
-  fill(controls, [playButton, resetButton]);
+  /* ---------------------------------------------------------- Block scale */
 
-  const left = html('div');
-  left.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;flex:none';
-  fill(left, [ringHost, controls]);
+  const scaleTicks = html('div');
+  scaleTicks.style.cssText =
+    'display:grid;grid-template-columns:repeat(4,1fr);font-size:9.5px;color:var(--ice-faint);' +
+    'font-weight:700;margin-bottom:5px';
+  for (const minutes of [15, 30, 45, 60]) {
+    const tick = html('div', null, String(minutes));
+    tick.style.textAlign = 'right';
+    scaleTicks.append(tick);
+  }
 
-  const right = html('div');
-  right.style.cssText = 'flex:1;display:flex;flex-direction:column;gap:12px;min-width:0';
-  fill(right, [phaseLabel, readout, cycleLabel, modeRow, presetRow]);
+  const blockRow = html('div');
+  blockRow.style.cssText = `display:grid;grid-template-columns:repeat(${BLOCKS},1fr);gap:3px`;
+  const blocks = [];
+  for (let i = 0; i < BLOCKS; i++) {
+    const block = html('button');
+    block.style.cssText =
+      'height:30px;border:none;border-radius:4px;cursor:pointer;padding:0;' +
+      'background:rgba(255,255,255,.07);transition:background .18s var(--ease-in-out),transform .18s var(--ease-snap)';
+    const minutes = (i + 1) * BLOCK_MINUTES;
+    block.title = `${minutes} minutes`;
+    block.addEventListener('click', () => {
+      // Setting a length from the scale only makes sense for the two countdowns.
+      if (mode === 2) return;
+      target = minutes * 60 * 1000;
+      accumulated = 0;
+      startedAt = running ? Date.now() : 0;
+      draw();
+    });
+    blocks.push(block);
+    blockRow.append(block);
+  }
 
-  const wrap = html('div', 'row');
-  wrap.style.cssText = 'gap:22px;height:100%;align-items:center';
-  fill(wrap, [left, right]);
-  fill(page, [wrap]);
+  const scale = html('div');
+  scale.style.marginBottom = '14px';
+  fill(scale, [scaleTicks, blockRow]);
+
+  /* -------------------------------------------------------------- Readout */
+
+  const readout = html('div', 'display');
+  readout.style.cssText = 'font-size:46px;line-height:1;letter-spacing:-.04em;color:var(--accent)';
+  const phaseLabel = html('div', 'title');
+  phaseLabel.style.marginTop = '4px';
+
+  const readoutBlock = html('div');
+  readoutBlock.style.cssText = 'flex:none;min-width:150px';
+  fill(readoutBlock, [readout, phaseLabel]);
+
+  /* ------------------------------------------------------ Pomodoro fields */
+
+  function stepper(label, key, choices, suffix) {
+    const wrap = html('div');
+    const name = html('div', 'label', label);
+    const value = html('button', 'btn');
+    value.style.cssText = 'margin-top:5px;padding:5px 12px;font-size:12px';
+    value.addEventListener('click', () => {
+      const current = ctx.settings()[key];
+      const index = choices.indexOf(current);
+      const next = choices[(index + 1) % choices.length];
+      ctx.save({ [key]: next }).then(() => ctx.refresh());
+    });
+    fill(wrap, [name, value]);
+    return { wrap, value, key, suffix };
+  }
+
+  const fields = [
+    stepper('Short break', 'pomodoroBreak', [3, 5, 8, 10, 15], 'm'),
+    stepper('Long break', 'pomodoroLongBreak', [10, 15, 20, 30], 'm'),
+    stepper('Per long break', 'pomodoroCycles', [2, 3, 4, 5, 6], ''),
+  ];
+
+  const doneWrap = html('div');
+  const doneLabel = html('div', 'label', 'Done today');
+  const doneValue = html('div', 'display');
+  doneValue.style.cssText = 'font-size:19px;margin-top:6px';
+  fill(doneWrap, [doneLabel, doneValue]);
+
+  const fieldRow = html('div', 'row');
+  fieldRow.style.cssText = 'gap:22px;flex:1';
+  fill(fieldRow, [...fields.map((f) => f.wrap), doneWrap]);
+
+  const lower = html('div', 'row');
+  lower.style.cssText = 'gap:26px;align-items:flex-start';
+  fill(lower, [readoutBlock, fieldRow]);
+
+  fill(page, [header, scale, lower]);
+
+  /* ----------------------------------------------------------- Mechanics */
 
   function elapsed() {
     return accumulated + (running ? Date.now() - startedAt : 0);
@@ -126,7 +189,7 @@ export function mount(ctx) {
     }
   }
 
-  /** Pomodoro advances itself: work, short break, work, and a long break on the cycle. */
+  /** Pomodoro advances itself: work, short break, and a long break on the cycle. */
   function advance() {
     const s = ctx.settings();
     if (phase === 'work') {
@@ -145,31 +208,50 @@ export function mount(ctx) {
     for (const [index, button] of modeButtons.entries()) {
       button.classList.toggle('on', index === mode);
     }
-    playButton.replaceChildren(icon(running ? PATHS.pause : PATHS.play));
-    playButton.title = running ? 'Pause' : 'Start';
+    startButton.textContent = running ? 'Pause' : 'Start';
 
-    if (mode === 2) {
+    const stopwatch = mode === 2;
+    scale.style.opacity = stopwatch ? '0.3' : '1';
+    scale.style.pointerEvents = stopwatch ? 'none' : 'auto';
+    fieldRow.style.opacity = mode === 1 ? '1' : '0.35';
+    fieldRow.style.pointerEvents = mode === 1 ? 'auto' : 'none';
+
+    for (const field of fields) {
+      const value = ctx.settings()[field.key];
+      field.value.textContent = `${value}${field.suffix}`;
+    }
+    doneValue.textContent = String(completed);
+
+    if (stopwatch) {
       readout.textContent = hmsms(elapsed());
-      phaseLabel.textContent = 'Stopwatch';
-      cycleLabel.textContent = running ? 'Running' : 'Stopped';
-      fill(ringHost, [ring((elapsed() % 60000) / 60000, 132, 7)]);
-      presetRow.hidden = true;
+      phaseLabel.textContent = running ? 'Running' : 'Stopped';
+      paintBlocks((elapsed() % 60000) / 60000, false);
       return;
     }
 
-    presetRow.hidden = false;
     const left = remaining();
     readout.textContent = mmss(left);
     if (mode === 1) {
       phaseLabel.textContent =
-        phase === 'work' ? 'Work' : phase === 'long' ? 'Long break' : 'Break';
-      cycleLabel.textContent = `${completed} completed`;
+        phase === 'work' ? 'Focus' : phase === 'long' ? 'Long break' : 'Break';
     } else {
-      phaseLabel.textContent = 'Timer';
-      cycleLabel.textContent = running ? 'Counting down' : 'Ready';
+      phaseLabel.textContent = running ? 'Counting down' : 'Ready';
     }
-    const colour = phase === 'work' || mode === 0 ? 'var(--accent)' : 'var(--good)';
-    fill(ringHost, [ring(target ? 1 - left / target : 0, 132, 7, colour)]);
+
+    // While stopped the scale shows the length that is set; while running it drains,
+    // so the row doubles as the progress bar.
+    const fraction = running ? left / target : target / (BLOCKS * BLOCK_MINUTES * 60000);
+    paintBlocks(fraction, mode === 1 && phase !== 'work');
+  }
+
+  function paintBlocks(fraction, isBreak) {
+    const lit = Math.ceil(Math.max(0, Math.min(1, fraction)) * BLOCKS);
+    const colour = isBreak ? 'var(--good)' : 'var(--accent)';
+    for (const [index, block] of blocks.entries()) {
+      const on = index < lit;
+      block.style.background = on ? colour : 'rgba(255,255,255,.07)';
+      block.style.transform = on ? 'scaleY(1)' : 'scaleY(.72)';
+    }
   }
 
   function tick() {
@@ -187,5 +269,10 @@ export function mount(ctx) {
   }
 
   draw();
-  return { tick, draw, isRunning: () => running, label: () => (mode === 2 ? hmsms(elapsed()) : mmss(remaining())) };
+  return {
+    tick,
+    draw,
+    isRunning: () => running,
+    label: () => (mode === 2 ? hmsms(elapsed()) : mmss(remaining())),
+  };
 }

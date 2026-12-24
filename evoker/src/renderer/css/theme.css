@@ -1,57 +1,66 @@
 /*
- * Evoker's visual language.
+ * Evoker's visual language: dark glass.
  *
- * Persona 3 Reload's interface is loud in a very particular way: hard diagonals,
- * condensed italic capitals, flat electric blue against near-black, and motion that
- * arrives faster than it leaves. None of the game's assets are used here. The slant,
- * the stripe, the halftone and the easing are rebuilt from primitives so the result is
- * ours and still unmistakably of that family.
+ * Panels and widgets are translucent slabs with a lit top edge and a soft drop
+ * shadow, so they read as something lying over the wallpaper rather than a window
+ * pasted onto it. The Persona 3 inheritance is the palette and the motion, electric
+ * blue over near-black and transitions that open faster than they close, rather than
+ * the hard diagonals the first draft used. None of the game's assets are used.
+ *
+ * A note on the blur. These surfaces are tinted and lit, not genuinely blurred:
+ * backdrop-filter composites only within its own window, and the wallpaper behind a
+ * transparent Electron window is not part of that. Real blur would mean the Windows
+ * acrylic material, which fills a whole window and so cannot be confined to a rounded
+ * panel inside a larger transparent one. The gradient and the rim stand in for it.
  */
 
 :root {
-  /* Night, not grey. The panel sits over a desktop and has to read as a hole in it. */
   --void: #05060b;
-  --void-2: #0a0d1a;
-  --ink: #11162b;
+  --ink: #0f1220;
+
+  /* The glass stack: body tint, the lit rim, and the highlight across the top. */
+  --glass: rgba(16, 19, 30, 0.86);
+  --glass-soft: rgba(22, 26, 40, 0.78);
+  --glass-lit: rgba(255, 255, 255, 0.1);
+  --glass-rim: rgba(255, 255, 255, 0.14);
 
   --blue: #2f6bff;
-  --blue-hot: #5b8cff;
-  --blue-deep: #0d1f7a;
-  --blue-wash: rgba(47, 107, 255, 0.16);
+  --blue-hot: #6c9bff;
+  --blue-deep: #0d2a8a;
+  --blue-wash: rgba(47, 107, 255, 0.18);
 
-  --ice: #e4ecff;
-  --ice-dim: #93a4cc;
-  --ice-faint: #55608a;
+  --ice: #eef3ff;
+  --ice-dim: #9fb0d4;
+  --ice-faint: #5d6a92;
 
   --warn: #ff5c7a;
-  --good: #4ad6a8;
+  --good: #3ddc9a;
+  --amber: #ffa62f;
 
-  /* The Dark Hour palette: midnight to 01:00 the whole overlay turns. */
   --hour-green: #6fe3b4;
-  --hour-blood: #c2203a;
 
   --accent: var(--blue);
 
-  /* One slant everywhere. Mixing angles is what makes this style look accidental. */
-  --slant: -9deg;
-  --cut: 14px;
+  --r-lg: 26px;
+  --r-md: 20px;
+  --r-sm: 13px;
 
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 2px 0 rgba(91, 140, 255, 0.28);
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.4);
 
-  /* Arrives fast, settles slow, overshoots a little. */
   --ease-in-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-snap: cubic-bezier(0.22, 1.4, 0.36, 1);
+  --ease-snap: cubic-bezier(0.22, 1.3, 0.36, 1);
   --ease-exit: cubic-bezier(0.5, 0, 0.75, 0);
 }
 
+/* Midnight to one: the one piece of theming that changes by itself. */
 :root[data-hour='dark'] {
   --accent: var(--hour-green);
-  --blue: #1d6b52;
+  --blue: #1f7a5c;
   --blue-hot: var(--hour-green);
   --blue-deep: #06251b;
-  --blue-wash: rgba(111, 227, 180, 0.14);
-  --ice: #d7fff0;
-  --ice-dim: #7fb9a4;
+  --blue-wash: rgba(111, 227, 180, 0.16);
+  --ice: #ddfff2;
+  --ice-dim: #85bda8;
 }
 
 * {
@@ -71,9 +80,44 @@ body {
   cursor: default;
   font-family: 'Segoe UI Variable Display', 'Segoe UI', Inter, system-ui, sans-serif;
   color: var(--ice);
-  /* The overlay is drawn over whatever is behind it; subpixel AA against an unknown
-     background produces coloured fringes, so it is turned off deliberately. */
   -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------------------
+   Glass
+   --------------------------------------------------------------------------- */
+
+.glass {
+  position: relative;
+  background:
+    linear-gradient(170deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 42%),
+    linear-gradient(180deg, var(--glass-soft) 0%, var(--glass) 70%, rgba(8, 10, 18, 0.9) 100%);
+  border-radius: var(--r-lg);
+  box-shadow:
+    var(--shadow),
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.045);
+  overflow: hidden;
+}
+
+/* A faint diagonal weave, the one thing kept from the first draft: it stops a large
+   flat slab reading as an empty rectangle without shouting about it. */
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    115deg,
+    transparent 0 26px,
+    rgba(120, 160, 255, 0.022) 26px 27px
+  );
+  pointer-events: none;
+}
+
+/* The notch hangs off the top bezel, so only its lower corners round. */
+.glass.hangs {
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  box-shadow: var(--shadow), inset 0 -1px 0 rgba(255, 255, 255, 0.07);
 }
 
 /* ---------------------------------------------------------------------------
@@ -81,133 +125,62 @@ body {
    --------------------------------------------------------------------------- */
 
 .display {
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
-}
-
-/* The house heading: condensed capitals on the house slant. */
-.title {
-  font-weight: 800;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ice-dim);
-  transform: skewX(var(--slant));
-  transform-origin: left bottom;
 }
 
 .label {
   font-size: 10px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ice-faint);
   font-weight: 700;
 }
 
-/* ---------------------------------------------------------------------------
-   Surfaces
-   --------------------------------------------------------------------------- */
-
-/* The panel body. The notch is cut from the top edge, so only the lower corners
-   round: it reads as something hanging from the bezel rather than a floating card. */
-.surface {
-  background: linear-gradient(170deg, var(--void-2) 0%, var(--void) 58%, #04050a 100%);
-  border-radius: 0 0 26px 26px;
-  box-shadow: var(--shadow);
-  position: relative;
-  overflow: hidden;
+.title {
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--ice-dim);
 }
 
-/* A hairline of accent along the bottom lip, so the panel has an edge against a dark
-   wallpaper without needing a border all the way round. */
-.surface::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  opacity: 0.55;
-}
-
-/* The diagonal stripe field that sits behind everything. Cheap, static, and it is what
-   stops a large flat panel reading as an empty rectangle. */
-.stripes::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    115deg,
-    transparent 0 22px,
-    rgba(47, 107, 255, 0.055) 22px 23px
-  );
-  pointer-events: none;
-}
-
-/* Halftone, used sparingly: corners and the edges of reveals. */
-.halftone::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(var(--blue-wash) 1px, transparent 1.4px);
-  background-size: 7px 7px;
-  mask-image: linear-gradient(200deg, #000 0%, transparent 42%);
-  -webkit-mask-image: linear-gradient(200deg, #000 0%, transparent 42%);
-  opacity: 0.8;
-  pointer-events: none;
-}
-
-/* A slanted block: the shape the whole interface is built from. */
-.shard {
-  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
-}
-
-.shard-r {
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% 100%, var(--cut) 100%);
-}
+.muted { color: var(--ice-dim); }
+.faint { color: var(--ice-faint); }
+.mono { font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------------------
    Controls
    --------------------------------------------------------------------------- */
 
 .btn {
-  -webkit-app-region: no-drag;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(147, 164, 204, 0.14);
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
   color: var(--ice-dim);
   font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 7px 13px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 7px 15px;
   cursor: pointer;
   transition:
-    background 0.14s var(--ease-in-out),
-    color 0.14s var(--ease-in-out),
-    transform 0.14s var(--ease-snap);
-  transform: skewX(var(--slant));
-}
-
-.btn > * {
-  display: inline-block;
-  transform: skewX(calc(var(--slant) * -1));
+    background 0.16s var(--ease-in-out),
+    color 0.16s var(--ease-in-out),
+    transform 0.16s var(--ease-snap);
 }
 
 .btn:hover {
-  background: var(--blue-wash);
-  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.1);
   color: var(--ice);
 }
 
-.btn:active {
-  transform: skewX(var(--slant)) scale(0.96);
-}
+.btn:active { transform: scale(0.96); }
 
 .btn.on {
   background: var(--accent);
-  border-color: var(--accent);
-  color: var(--void);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 3px 14px -2px var(--accent);
 }
 
 .icon-btn {
@@ -227,113 +200,122 @@ body {
 }
 
 .icon-btn:hover {
-  background: var(--blue-wash);
+  background: rgba(255, 255, 255, 0.09);
   color: var(--ice);
-  transform: scale(1.12);
+  transform: scale(1.1);
 }
 
-.icon-btn:active {
-  transform: scale(0.92);
+.icon-btn:active { transform: scale(0.92); }
+.icon-btn svg { width: 17px; height: 17px; fill: currentColor; }
+
+input[type='text'],
+input[type='password'],
+input[type='number'],
+textarea,
+select {
+  -webkit-user-select: text;
+  user-select: text;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--r-sm);
+  color: var(--ice);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 9px 12px;
+  outline: none;
+  width: 100%;
+  transition: border-color 0.16s var(--ease-in-out);
 }
 
-.icon-btn svg {
-  width: 17px;
-  height: 17px;
-  fill: currentColor;
+input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
 }
 
 /* ---------------------------------------------------------------------------
    Motion
    --------------------------------------------------------------------------- */
 
-/* The house reveal: a diagonal wipe, not a fade. Content arrives along the slant. */
-@keyframes wipe-in {
-  from {
-    opacity: 0;
-    transform: translate3d(-14px, 6px, 0) skewX(calc(var(--slant) * 1.6));
-    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    clip-path: polygon(-40% 0, 140% 0, 140% 100%, -40% 100%);
-  }
-}
-
 @keyframes rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translate3d(0, 9px, 0); }
+  to { opacity: 1; transform: none; }
 }
 
-@keyframes pulse-ring {
-  from {
-    opacity: 0.55;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(2.1);
-  }
-}
+@keyframes spin { to { transform: rotate(360deg); } }
 
-@keyframes sweep {
-  from {
-    transform: translateX(-120%) skewX(-18deg);
-  }
-  to {
-    transform: translateX(320%) skewX(-18deg);
-  }
-}
+.rise { animation: rise 0.38s var(--ease-in-out) both; }
 
-.wipe {
-  animation: wipe-in 0.46s var(--ease-in-out) both;
-}
-
-.rise {
-  animation: rise 0.38s var(--ease-in-out) both;
-}
-
-/* Staggering is what makes a panel feel assembled rather than switched on. */
-.stagger > * {
-  animation: rise 0.44s var(--ease-in-out) both;
-}
+.stagger > * { animation: rise 0.42s var(--ease-in-out) both; }
 .stagger > *:nth-child(1) { animation-delay: 0.02s; }
-.stagger > *:nth-child(2) { animation-delay: 0.06s; }
-.stagger > *:nth-child(3) { animation-delay: 0.1s; }
-.stagger > *:nth-child(4) { animation-delay: 0.14s; }
-.stagger > *:nth-child(5) { animation-delay: 0.18s; }
-.stagger > *:nth-child(6) { animation-delay: 0.22s; }
-.stagger > *:nth-child(7) { animation-delay: 0.26s; }
-.stagger > *:nth-child(8) { animation-delay: 0.3s; }
+.stagger > *:nth-child(2) { animation-delay: 0.055s; }
+.stagger > *:nth-child(3) { animation-delay: 0.09s; }
+.stagger > *:nth-child(4) { animation-delay: 0.125s; }
+.stagger > *:nth-child(5) { animation-delay: 0.16s; }
+.stagger > *:nth-child(6) { animation-delay: 0.195s; }
+.stagger > *:nth-child(7) { animation-delay: 0.23s; }
+.stagger > *:nth-child(8) { animation-delay: 0.265s; }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-/* Scrollbars, where a list is long enough to need one. */
 .scroll {
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--blue-deep) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
 
-.scroll::-webkit-scrollbar {
-  width: 5px;
-}
-
+.scroll::-webkit-scrollbar { width: 5px; }
 .scroll::-webkit-scrollbar-thumb {
-  background: var(--blue-deep);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 3px;
+}
+
+/* Shared furniture */
+.card {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: var(--r-md);
+  padding: 13px 15px;
+  position: relative;
+}
+
+.row { display: flex; align-items: center; gap: 10px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+
+.big {
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--ice-faint);
+  font-size: 12px;
 }

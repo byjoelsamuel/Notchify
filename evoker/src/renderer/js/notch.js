@@ -12,19 +12,23 @@ import { mountSettings } from './settings.js';
 const api = window.evoker;
 
 /**
- * The notch's state machine and the glue between the panel and the main process.
+ * The notch's state machine, and the glue between the panel and the main process.
  *
  * Three states: collapsed, peek and open. Hover opens, leaving closes after a grace
- * period, and a track change or a notification raises a peek that falls back by itself.
- * Opening is sticky once clicked, because a panel that collapses while you are reading
- * it is the single most irritating thing a hover interface can do.
+ * period, and a track change or a notification raises a peek that falls back by
+ * itself. Opening is sticky once clicked, because a panel that collapses while it is
+ * being read is the most irritating thing a hover interface can do.
  */
 
 const PEEK_MS = 3600;
 const CLOSE_GRACE_MS = 380;
 
+/** Page order, which is also the order the dots and the arrows walk. */
+const PAGES = ['home', 'music', 'focus', 'daily', 'stage', 'control', 'ask', 'settings'];
+
 let settings = {};
 let systemState = { media: null, battery: null, network: null, brightness: null };
+let latestClip = '';
 let pinned = false;
 let solid = false;
 let closeTimer = null;
@@ -57,7 +61,7 @@ const ctx = {
  * Whether the cursor is over something the panel actually drew.
  *
  * The window is far larger than the panel so that expanding needs no resize, which
- * means most of it is empty and must not swallow clicks. While collapsed, the target
+ * means most of it is empty and must not swallow clicks. While collapsed the target
  * is a strip wider and taller than the pill: the cursor should not have to land on a
  * 34-pixel bar for the thing to open.
  */
@@ -120,13 +124,90 @@ function showPeek(title, sub, art) {
   peekTimer = setTimeout(() => panel.classList.remove('peek'), PEEK_MS);
 }
 
+/* ----------------------------------------------------------------- Pages */
+
+const dotsHost = el('dots');
+
+function buildDots() {
+  fill(
+    dotsHost,
+    PAGES.map((name) => {
+      const dot = html('button', 'dot');
+      dot.dataset.page = name;
+      dot.title = name[0].toUpperCase() + name.slice(1);
+      dot.setAttribute('aria-label', dot.title);
+      dot.addEventListener('click', () => selectPage(name));
+      return dot;
+    })
+  );
+}
+
+function selectPage(name) {
+  const from = PAGES.indexOf(activePage);
+  const to = PAGES.indexOf(name);
+  if (to === -1) return;
+
+  // The incoming page enters from the side it sits on, so the movement and the dots
+  // agree about which way the deck went.
+  const forward = to > from;
+  activePage = name;
+
+  for (const section of document.querySelectorAll('.page')) {
+    const isTarget = section.id === `page-${name}`;
+    if (isTarget) {
+      section.style.setProperty('--from', forward ? '26px' : '-26px');
+      // Force the start position to apply before the class flips it back to zero.
+      void section.offsetWidth;
+    }
+    section.classList.toggle('on', isTarget);
+    if (!isTarget) section.style.setProperty('--from', forward ? '-26px' : '26px');
+  }
+
+  for (const dot of dotsHost.children) dot.classList.toggle('on', dot.dataset.page === name);
+  el('top-page').textContent = el(`page-${name}`)?.dataset.title || name;
+  pages[name]?.draw?.();
+}
+
+function step(delta) {
+  const index = (PAGES.indexOf(activePage) + delta + PAGES.length) % PAGES.length;
+  selectPage(PAGES[index]);
+}
+
+el('arrow-left').addEventListener('click', () => step(-1));
+el('arrow-right').addEventListener('click', () => step(1));
+
+/* The wheel pages too, which is the gesture a row of dots invites. */
+let wheelLock = 0;
+el('content').addEventListener('wheel', (event) => {
+  // Vertical scrolling inside a list has to keep working, so only a clearly
+  // horizontal gesture pages.
+  if (Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
+  const now = Date.now();
+  if (now - wheelLock < 420) return;
+  wheelLock = now;
+  step(event.deltaX > 0 ? 1 : -1);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (!panel.classList.contains('open')) return;
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (typing) {
+    if (event.key === 'Escape') document.activeElement.blur();
+    return;
+  }
+  if (event.key === 'ArrowRight') step(1);
+  if (event.key === 'ArrowLeft') step(-1);
+  if (event.key === 'Escape') {
+    pinned = false;
+    collapse();
+  }
+});
+
 /* -------------------------------------------------------------- Settings */
 
 function applySettings(next) {
   settings = next || {};
   document.documentElement.style.setProperty('--blue', settings.accent || '#2f6bff');
-  // The wide layout changes the panel's width, so it has to be on the panel itself
-  // and not only on the grid inside it.
   panel.classList.toggle('wide', !!settings.wideHome);
   el('home-grid').classList.toggle('wide', !!settings.wideHome);
   for (const page of Object.values(pages)) page.draw?.();
@@ -134,6 +215,7 @@ function applySettings(next) {
 }
 
 api.onSettings(applySettings);
+
 api.onState((state) => {
   const previous = systemState.media;
   systemState = state || {};
@@ -146,12 +228,13 @@ api.onState((state) => {
   }
   drawChrome();
 });
-let latestClip = '';
+
 api.onClipboard((clips) => {
   pages.daily?.setClips(clips);
   latestClip = clips && clips.length ? clips[0].text : '';
   drawChrome();
 });
+
 api.onCommand((command) => {
   if (command === 'open') {
     pinned = true;
@@ -163,37 +246,9 @@ api.onCommand((command) => {
     selectPage('settings');
   }
 });
+
 api.onNotify(({ title, body }) => notify(title, body));
 
-/* ----------------------------------------------------------------- Pages */
-
-function selectPage(name) {
-  activePage = name;
-  for (const section of document.querySelectorAll('.page')) {
-    section.classList.toggle('on', section.id === `page-${name}`);
-  }
-  for (const tab of document.querySelectorAll('.tab')) {
-    tab.classList.toggle('on', tab.dataset.page === name);
-  }
-  const page = pages[name];
-  page?.draw?.();
-  // Re-run the entrance animation so switching tabs reads as a move, not a swap.
-  const section = el(`page-${name}`);
-  if (section) {
-    section.classList.remove('wipe');
-    void section.offsetWidth;
-    section.classList.add('wipe');
-  }
-}
-
-for (const tab of document.querySelectorAll('.tab')) {
-  tab.addEventListener('click', () => selectPage(tab.dataset.page));
-}
-
-el('btn-close').addEventListener('click', () => {
-  pinned = false;
-  collapse();
-});
 el('btn-settings').addEventListener('click', () =>
   selectPage(activePage === 'settings' ? 'home' : 'settings')
 );
@@ -212,62 +267,53 @@ el('peek').addEventListener('click', () => {
 function drawChrome() {
   const now = new Date();
   const moon = moonPhase(now);
+  const use24h = settings.clock24h !== false;
 
   document.documentElement.dataset.hour = isDarkHour(now) ? 'dark' : 'day';
 
-  el('pill-clock').textContent = clockText(now, settings.clock24h !== false, false);
-  el('home-clock').textContent = clockText(now, settings.clock24h !== false, settings.showSeconds);
+  el('pill-clock').textContent = clockText(now, use24h, false);
+  el('home-clock').textContent = clockText(now, use24h, settings.showSeconds);
   el('home-day').textContent = dayText(now);
-  // The topbar says what kind of time it is; Home already carries the date.
-  el('top-date').textContent = partOfDay(now);
-  el('top-moon').textContent = `${moon.glyph}  ${moon.name}`;
+  el('top-time').textContent = clockText(now, use24h, false);
+  el('top-date').textContent = `${partOfDay(now)} \u00B7 ${dayText(now)}`;
+  el('top-moon').textContent = moon.glyph;
   el('pill-moon').textContent = moon.glyph;
-  el('moon-glyph').textContent = moon.glyph;
-  el('moon-name').textContent = moon.name;
-  el('moon-sub').textContent =
-    moon.fullIn === 0 ? 'Full tonight' : `Full in ${moon.fullIn} day${moon.fullIn === 1 ? '' : 's'}`;
 
   const media = systemState.media;
   const playing = !!(media && media.playing && media.title);
   el('pill-eq').hidden = !media || !media.title;
   el('pill-eq').classList.toggle('paused', !playing);
-  el('pill-note').textContent = media && media.title ? media.title.slice(0, 18) : '';
+  el('pill-note').textContent = media && media.title ? media.title : '';
   el('peek-eq').classList.toggle('paused', !playing);
   el('home-track').textContent = media && media.title ? media.title : 'Nothing playing';
-  el('home-artist').textContent = (media && media.artist) || '—';
+  el('home-artist').textContent = (media && media.artist) || '\u2014';
 
   const battery = systemState.battery;
-  const batteryText = battery ? `${battery.percent}%${battery.charging ? ' \u26A1' : ''}` : 'AC';
   el('pill-batt').textContent = battery ? `${battery.percent}%` : '';
-  el('chip-batt-text').textContent = batteryText;
+  el('chip-batt-text').textContent = battery
+    ? `${battery.percent}%${battery.charging ? ' \u26A1' : ''}`
+    : 'AC';
   el('chip-batt').classList.toggle('alert', !!battery && !battery.charging && battery.percent <= 20);
 
-  const network = systemState.network;
-  el('chip-net-text').textContent = network && network.online ? network.name || network.kind : 'Offline';
-  el('chip-net').classList.toggle('alert', !(network && network.online));
-
-  const task = pages.daily?.nextTask?.();
-  el('home-task').textContent = task || 'No tasks';
-
   drawWater();
-  if (pages.focus?.isRunning?.() && !media?.title) {
+
+  if (pages.focus?.isRunning?.() && !(media && media.title)) {
     el('pill-note').textContent = pages.focus.label();
   }
 
-  if (settings.wideHome) drawWideColumn(battery, network);
+  if (settings.wideHome) drawWideColumn(battery, systemState.network);
 }
 
 /** Only drawn when the third column is on screen; otherwise it is wasted work. */
 function drawWideColumn(battery, network) {
-  const running = pages.focus?.isRunning?.();
   el('home-focus').textContent = pages.focus?.label?.() || '--:--';
-  el('home-focus-sub').textContent = running ? 'Running' : 'Not running';
+  el('home-focus-sub').textContent = pages.focus?.isRunning?.() ? 'Running' : 'Not running';
 
-  const parts = [];
-  parts.push(battery ? `Battery ${battery.percent}%${battery.charging ? ', charging' : ''}` : 'On mains power');
-  parts.push(network && network.online ? `Online via ${network.kind}` : 'Offline');
-  if (typeof systemState.brightness === 'number') parts.push(`Brightness ${systemState.brightness}%`);
-  fill(el('home-system'), parts.map((line) => html('div', null, line)));
+  const lines = [];
+  lines.push(battery ? `Battery ${battery.percent}%${battery.charging ? ', charging' : ''}` : 'On mains power');
+  lines.push(network && network.online ? `Online via ${network.kind}` : 'Offline');
+  if (typeof systemState.brightness === 'number') lines.push(`Brightness ${systemState.brightness}%`);
+  fill(el('home-system'), lines.map((line) => html('div', null, line)));
 
   el('home-clip').textContent = latestClip
     ? latestClip.replace(/\s+/g, ' ').trim().slice(0, 60) || '(whitespace)'
@@ -278,7 +324,7 @@ function drawWater() {
   const goal = Math.max(1, settings.waterGoal || 8);
   const count = dailyPage.waterToday(settings);
   el('water-count').textContent = `${count} / ${goal}`;
-  fill(el('water-ring'), [ring(count / goal, 46, 5)]);
+  fill(el('water-ring'), [ring(count / goal, 44, 5)]);
 }
 
 el('water-add').addEventListener('click', () => {
@@ -294,18 +340,15 @@ async function refreshWeather() {
     el('home-weather-body').textContent = result.error;
     return;
   }
-  const body = el('home-weather-body');
-  fill(body, [
-    (() => {
-      const temperature = html('div', 'display', `${result.temperature}\u00B0`);
-      temperature.style.fontSize = '28px';
-      return temperature;
-    })(),
+  const temperature = html('div', 'display', `${result.temperature}\u00B0`);
+  temperature.style.fontSize = '26px';
+  fill(el('home-weather-body'), [
+    temperature,
     html('div', 'muted', `${result.condition}, feels like ${result.feelsLike}\u00B0`),
-    html('div', 'faint', `${settings.weatherPlace || ''}`),
+    html('div', 'faint', settings.weatherPlace || ''),
   ]);
   el('chip-weather').hidden = false;
-  el('chip-weather-text').textContent = `${result.temperature}\u00B0 ${result.condition}`;
+  el('chip-weather-text').textContent = `${result.temperature}\u00B0`;
 }
 
 async function refreshPrayer() {
@@ -323,12 +366,11 @@ async function refreshPrayer() {
     return h * 60 + m > minutes;
   });
   const next = upcoming || result.times[0];
-  el('prayer-next').textContent = next ? `${next.name} at ${next.time}` : '—';
+  el('prayer-next').textContent = next ? `${next.name} at ${next.time}` : '\u2014';
 }
 
 /* ------------------------------------------------------------------ Drop */
 
-/* Dropping a file anywhere on the panel puts it on the shelf. */
 document.addEventListener('dragover', (event) => {
   event.preventDefault();
   if (!panel.classList.contains('open')) open();
@@ -357,6 +399,9 @@ pages.control = controlPage.mount(ctx);
 pages.ask = askPage.mount(ctx);
 pages.settings = mountSettings(ctx, { refreshWeather, refreshPrayer });
 
+buildDots();
+selectPage('home');
+
 api.settings.get().then((loaded) => {
   applySettings(loaded);
   refreshWeather();
@@ -369,10 +414,7 @@ setInterval(() => {
   if (panel.classList.contains('open') && activePage === 'music') pages.music.draw();
 }, 250);
 
-/* Weather and prayer times move slowly; once every fifteen minutes is plenty. */
 setInterval(() => {
   refreshWeather();
   refreshPrayer();
 }, 15 * 60 * 1000);
-
-

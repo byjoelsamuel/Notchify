@@ -21,6 +21,7 @@ export function mountSettings(ctx, hooks) {
   // only ever reached through the gear.
   const section = html('section', 'page');
   section.id = 'page-settings';
+  section.dataset.title = 'Settings';
   el('content').append(section);
 
   function field(label, control, hint) {
@@ -38,7 +39,7 @@ export function mountSettings(ctx, hooks) {
 
   function toggle(label, key, hint) {
     const button = html('button', 'btn');
-    button.append(html('span', null, label));
+    button.textContent = label;
     button.addEventListener('click', () => {
       ctx.save({ [key]: !ctx.settings()[key] }).then(() => ctx.refresh());
     });
@@ -168,7 +169,7 @@ export function mountSettings(ctx, hooks) {
   fill(askRow, [providerSelect, keyInput]);
 
   const quitButton = html('button', 'btn');
-  quitButton.append(html('span', null, 'Quit Evoker'));
+  quitButton.textContent = 'Quit Evoker';
   quitButton.style.borderColor = 'var(--warn)';
   quitButton.style.color = 'var(--warn)';
   quitButton.addEventListener('click', () => ctx.api.quit());
@@ -177,12 +178,35 @@ export function mountSettings(ctx, hooks) {
   columns.style.cssText = 'gap:12px;height:100%';
 
   const leftColumn = html('div', 'scroll');
-  leftColumn.style.cssText = 'height:368px;padding-right:5px';
+  leftColumn.style.cssText = 'height:280px;padding-right:5px';
+  // Each widget is its own window, so toggling one creates or closes it rather than
+  // just hiding a panel.
+  const widgetRow = html('div', 'row');
+  widgetRow.style.cssText = 'gap:5px;flex-wrap:wrap';
+  const widgetButtons = [
+    ['Clock', 'clock'],
+    ['Weather', 'weather'],
+    ['Greeting', 'greeting'],
+    ['Calendar', 'calendar'],
+    ['Tasks', 'tasks'],
+  ].map(([label, kind]) => {
+    const button = html('button', 'btn');
+    button.textContent = label;
+    button.dataset.kind = kind;
+    button.addEventListener('click', () => {
+      const on = ctx.settings().widgetsOn || [];
+      const next = on.includes(kind) ? on.filter((k) => k !== kind) : [...on, kind];
+      ctx.save({ widgetsOn: next }).then(() => ctx.refresh());
+    });
+    return button;
+  });
+  fill(widgetRow, widgetButtons);
+
   const styleRow = html('div', 'row');
   styleRow.style.cssText = 'gap:5px';
   const styleButtons = [['Record', 'vinyl'], ['Cassette', 'cassette']].map(([label, value]) => {
     const button = html('button', 'btn');
-    button.append(html('span', null, label));
+    button.textContent = label;
     button.dataset.style = value;
     button.addEventListener('click', () => ctx.save({ mediaStyle: value }).then(() => ctx.refresh()));
     return button;
@@ -192,12 +216,13 @@ export function mountSettings(ctx, hooks) {
   fill(leftColumn, [
     field('Display', toggleRow),
     field('Music art', styleRow),
+    field('Desktop widgets', widgetRow, 'Drag a widget to move it. They sit on the wallpaper, so an open window covers them.'),
     field('Accent', accentRow),
     field('Pomodoro minutes', pomodoroRow),
   ]);
 
   const rightColumn = html('div', 'scroll');
-  rightColumn.style.cssText = 'height:368px;padding-right:5px';
+  rightColumn.style.cssText = 'height:280px;padding-right:5px';
   fill(rightColumn, [
     field('Weather location', placeInput, 'Looked up through Open-Meteo. Only the place name is sent.'),
     field('Prayer times', prayerRow, 'Times come from the Aladhan API.'),
@@ -213,6 +238,10 @@ export function mountSettings(ctx, hooks) {
     const settings = ctx.settings();
     for (const button of toggles) {
       button.classList.toggle('on', !!settings[button.dataset.key]);
+    }
+    const widgetsOn = settings.widgetsOn || [];
+    for (const button of widgetButtons) {
+      button.classList.toggle('on', widgetsOn.includes(button.dataset.kind));
     }
     for (const button of styleButtons) {
       button.classList.toggle('on', (settings.mediaStyle || 'vinyl') === button.dataset.style);

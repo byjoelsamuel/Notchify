@@ -19,7 +19,7 @@ export function mount(ctx) {
   tabRow.style.cssText = 'gap:4px;margin-bottom:12px';
   const tabs = SECTIONS.map((name, index) => {
     const button = html('button', 'btn');
-    button.append(html('span', null, name));
+    button.textContent = name;
     button.addEventListener('click', () => {
       section = index;
       draw();
@@ -29,7 +29,7 @@ export function mount(ctx) {
   fill(tabRow, tabs);
 
   const host = html('div', 'scroll');
-  host.style.cssText = 'height:324px;padding-right:4px';
+  host.style.cssText = 'height:252px;padding-right:4px';
 
   /**
    * The task field is built once and reused.
@@ -172,7 +172,7 @@ export function mount(ctx) {
     });
 
     const clear = html('button', 'btn');
-    clear.append(html('span', null, 'Clear history'));
+    clear.textContent = 'Clear history';
     clear.style.marginBottom = '10px';
     clear.addEventListener('click', () => ctx.api.clipboard.clear());
 
@@ -187,7 +187,7 @@ export function mount(ctx) {
     const shelf = ctx.settings().shelf || [];
 
     const add = html('button', 'btn');
-    add.append(html('span', null, 'Add files'));
+    add.textContent = 'Add files';
     add.style.marginBottom = '10px';
     add.addEventListener('click', () => ctx.api.shelf.pick().then(() => ctx.refresh()));
 

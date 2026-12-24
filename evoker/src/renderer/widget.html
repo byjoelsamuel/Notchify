@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"
+    />
+    <title>Evoker widget</title>
+    <link rel="stylesheet" href="css/theme.css" />
+    <style>
+      body { padding: 5px; }
+
+      /* The whole widget is the drag handle; anything clickable opts back out. */
+      #widget {
+        width: 100%;
+        height: 100%;
+        padding: 15px 17px;
+        -webkit-app-region: drag;
+        display: flex;
+        flex-direction: column;
+      }
+
+      button, input, .no-drag { -webkit-app-region: no-drag; }
+
+      .w-label {
+        font-size: 9.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ice-faint);
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="widget" class="glass"></div>
+    <script type="module" src="js/widget.js"></script>
+  </body>
+</html>

@@ -12,23 +12,23 @@
   </head>
   <body>
     <div id="stage">
-      <div id="panel" class="surface stripes halftone">
+      <div id="panel" class="glass hangs">
         <!-- Collapsed -->
         <div id="pill">
           <div id="pill-left">
             <div class="eq" id="pill-eq" hidden><i></i><i></i><i></i></div>
-            <span id="pill-note" class="label"></span>
+            <span id="pill-note" class="title"></span>
           </div>
           <div id="pill-clock" class="display">--:--</div>
           <div id="pill-right">
             <span id="pill-moon" title="Moon phase"></span>
-            <span id="pill-batt" class="label"></span>
+            <span id="pill-batt" class="title"></span>
           </div>
         </div>
 
-        <!-- Track change, notification, quick glance -->
+        <!-- Track change or notification -->
         <div id="peek">
-          <div id="peek-art" class="shard"></div>
+          <div id="peek-art"></div>
           <div id="peek-text">
             <div id="peek-title">—</div>
             <div id="peek-sub"></div>
@@ -39,86 +39,58 @@
         <!-- Expanded -->
         <div id="body">
           <div id="topbar">
-            <div id="top-date" class="display">—</div>
-            <div id="top-moon" class="label"></div>
-            <div id="top-spacer"></div>
-            <div class="chip" id="chip-weather" hidden><span id="chip-weather-text">—</span></div>
-            <div class="chip" id="chip-net"><span id="chip-net-text">—</span></div>
-            <div class="chip" id="chip-batt"><span id="chip-batt-text">—</span></div>
-            <button class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
-              <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm0 6a2 2 0 110-4 2 2 0 010 4zm9-2l-2-.6a7 7 0 00-.6-1.5l1-1.8-1.5-1.5-1.8 1a7 7 0 00-1.5-.6L14 5h-4l-.6 2a7 7 0 00-1.5.6l-1.8-1L4.6 8.1l1 1.8a7 7 0 00-.6 1.5L3 12v4l2 .6c.2.5.4 1 .6 1.5l-1 1.8 1.5 1.5 1.8-1c.5.3 1 .5 1.5.6L10 23h4l.6-2c.5-.1 1-.3 1.5-.6l1.8 1 1.5-1.5-1-1.8c.3-.5.5-1 .6-1.5L21 16z"/></svg>
-            </button>
-            <button class="icon-btn" id="btn-close" title="Collapse" aria-label="Collapse">
-              <svg viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></svg>
-            </button>
+            <div id="top-page" class="display">Home</div>
+            <div id="top-centre">
+              <span id="top-date">—</span>
+              <span id="top-time" class="display">--:--</span>
+              <span id="top-moon" title="Moon phase"></span>
+            </div>
+            <div id="top-right">
+              <div class="chip" id="chip-weather" hidden><span id="chip-weather-text">—</span></div>
+              <div class="chip" id="chip-batt"><span id="chip-batt-text">—</span></div>
+              <button class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
+                <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm0 6a2 2 0 110-4 2 2 0 010 4zm9-2l-2-.6a7 7 0 00-.6-1.5l1-1.8-1.5-1.5-1.8 1a7 7 0 00-1.5-.6L14 5h-4l-.6 2a7 7 0 00-1.5.6l-1.8-1L4.6 8.1l1 1.8a7 7 0 00-.6 1.5L3 12v4l2 .6c.2.5.4 1 .6 1.5l-1 1.8 1.5 1.5 1.8-1c.5.3 1 .5 1.5.6L10 23h4l.6-2c.5-.1 1-.3 1.5-.6l1.8 1 1.5-1.5-1-1.8c.3-.5.5-1 .6-1.5L21 16z"/></svg>
+              </button>
+            </div>
           </div>
 
-          <nav id="rail">
-            <button class="tab on" data-page="home" title="Home">
-              <svg viewBox="0 0 24 24"><path d="M12 3L2 11h3v10h6v-6h2v6h6V11h3L12 3z"/></svg>
-              <span>Home</span>
-            </button>
-            <button class="tab" data-page="music" title="Music">
-              <svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1014 17V7h4V3h-6z"/></svg>
-              <span>Music</span>
-            </button>
-            <button class="tab" data-page="focus" title="Focus">
-              <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 10.6l4 2.3-1 1.7-5-2.9V6h2v6.6z"/></svg>
-              <span>Focus</span>
-            </button>
-            <button class="tab" data-page="daily" title="Daily">
-              <svg viewBox="0 0 24 24"><path d="M7 2v2H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2h-2V2h-2v2H9V2H7zm12 8v10H5V10h14zm-9 2H7v3h3v-3z"/></svg>
-              <span>Daily</span>
-            </button>
-            <button class="tab" data-page="stage" title="Stage">
-              <svg viewBox="0 0 24 24"><path d="M3 3h8v18H3V3zm10 0h8v8h-8V3zm0 10h8v8h-8v-8z"/></svg>
-              <span>Stage</span>
-            </button>
-            <button class="tab" data-page="control" title="Control">
-              <svg viewBox="0 0 24 24"><path d="M3 5h12v2H3V5zm16 0h2v2h-2V5zM3 11h4v2H3v-2zm8 0h10v2H11v-2zM3 17h12v2H3v-2zm16 0h2v2h-2v-2zM15 3h2v6h-2V3zM7 9h2v6H7V9zm8 6h2v6h-2v-6z"/></svg>
-              <span>Control</span>
-            </button>
-            <button class="tab" data-page="ask" title="Ask">
-              <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 17h-2v-2h2v2zm2.1-7.7l-.9.9c-.7.7-1.2 1.3-1.2 2.8h-2v-.5c0-1.1.5-2.1 1.2-2.8l1.2-1.3c.4-.3.6-.8.6-1.4a2 2 0 10-4 0H8a4 4 0 118 0c0 .9-.4 1.7-.9 2.3z"/></svg>
-              <span>Ask</span>
-            </button>
-          </nav>
-
           <div id="content">
-            <!-- Home -->
-            <section class="page on" id="page-home">
+            <button class="arrow" id="arrow-left" title="Previous page" aria-label="Previous page">
+              <svg viewBox="0 0 24 24"><path d="M15.4 7.4L14 6l-6 6 6 6 1.4-1.4-4.6-4.6z"/></svg>
+            </button>
+            <button class="arrow" id="arrow-right" title="Next page" aria-label="Next page">
+              <svg viewBox="0 0 24 24"><path d="M8.6 7.4L10 6l6 6-6 6-1.4-1.4 4.6-4.6z"/></svg>
+            </button>
+
+            <section class="page on" id="page-home" data-title="Home">
               <div id="home-grid">
                 <div class="col">
                   <div id="home-head">
                     <div class="big" id="home-clock">--:--</div>
-                    <div class="title" id="home-day" style="margin-top: 5px">—</div>
+                    <div class="title" id="home-day" style="margin-top: 4px">—</div>
                   </div>
                   <div class="card" id="home-media">
                     <div class="label">Now playing</div>
-                    <div id="home-track" style="font-size: 13.5px; font-weight: 700; margin-top: 5px">
+                    <div id="home-track" style="font-size: 13px; font-weight: 600; margin-top: 4px">
                       Nothing playing
                     </div>
                     <div id="home-artist" class="muted" style="font-size: 11.5px; margin-top: 2px">—</div>
-                  </div>
-                  <div class="card" id="home-next">
-                    <div class="label">Next up</div>
-                    <div id="home-task" style="font-size: 13.5px; margin-top: 5px">No tasks</div>
                   </div>
                 </div>
 
                 <div class="col">
                   <div class="card" id="home-weather">
                     <div class="label">Weather</div>
-                    <div id="home-weather-body" class="muted" style="font-size: 12px; margin-top: 6px">
+                    <div id="home-weather-body" class="muted" style="font-size: 12px; margin-top: 5px">
                       Set a location in settings
                     </div>
                   </div>
                   <div class="card">
                     <div class="label">Water</div>
-                    <div class="row" style="margin-top: 9px">
+                    <div class="row" style="margin-top: 7px">
                       <div id="water-ring"></div>
                       <div>
-                        <div id="water-count" class="display" style="font-size: 23px">0 / 8</div>
+                        <div id="water-count" class="display" style="font-size: 21px">0 / 8</div>
                         <div class="faint" style="font-size: 10px">glasses today</div>
                       </div>
                       <button class="icon-btn" id="water-add" title="Add a glass" style="margin-left: auto">
@@ -126,41 +98,27 @@
                       </button>
                     </div>
                   </div>
-                  <div class="card" id="home-moon">
-                    <div class="label">Moon</div>
-                    <div class="row" style="margin-top: 7px; gap: 11px">
-                      <div id="moon-glyph" style="font-size: 26px; line-height: 1">●</div>
-                      <div>
-                        <div id="moon-name" style="font-size: 13px; font-weight: 700">—</div>
-                        <div id="moon-sub" class="faint" style="font-size: 10px; margin-top: 2px">—</div>
-                      </div>
-                    </div>
-                  </div>
                   <div class="card" id="home-prayer" hidden>
                     <div class="label">Next prayer</div>
-                    <div id="prayer-next" style="font-size: 13px; margin-top: 5px">—</div>
+                    <div id="prayer-next" style="font-size: 13px; margin-top: 4px">—</div>
                   </div>
                 </div>
 
                 <div class="col" id="home-col3">
                   <div class="card">
                     <div class="label">Focus</div>
-                    <div id="home-focus" class="display" style="font-size: 26px; margin-top: 6px">
-                      --:--
-                    </div>
+                    <div id="home-focus" class="display" style="font-size: 24px; margin-top: 5px">--:--</div>
                     <div id="home-focus-sub" class="faint" style="font-size: 10px; margin-top: 2px">
                       Not running
                     </div>
                   </div>
                   <div class="card">
                     <div class="label">System</div>
-                    <div id="home-system" class="muted" style="font-size: 11.5px; margin-top: 6px; line-height: 1.7">
-                      —
-                    </div>
+                    <div id="home-system" class="muted" style="font-size: 11.5px; margin-top: 5px; line-height: 1.65">—</div>
                   </div>
                   <div class="card">
                     <div class="label">Last copied</div>
-                    <div id="home-clip" class="muted" style="font-size: 11.5px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
+                    <div id="home-clip" class="muted" style="font-size: 11.5px; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
                       Nothing yet
                     </div>
                   </div>
@@ -168,24 +126,15 @@
               </div>
             </section>
 
-            <!-- Music -->
-            <section class="page" id="page-music"></section>
-
-            <!-- Focus -->
-            <section class="page" id="page-focus"></section>
-
-            <!-- Daily -->
-            <section class="page" id="page-daily"></section>
-
-            <!-- Stage -->
-            <section class="page" id="page-stage"></section>
-
-            <!-- Control -->
-            <section class="page" id="page-control"></section>
-
-            <!-- Ask -->
-            <section class="page" id="page-ask"></section>
+            <section class="page" id="page-music" data-title="Music"></section>
+            <section class="page" id="page-focus" data-title="Focus"></section>
+            <section class="page" id="page-daily" data-title="Daily"></section>
+            <section class="page" id="page-stage" data-title="Stage"></section>
+            <section class="page" id="page-control" data-title="Control"></section>
+            <section class="page" id="page-ask" data-title="Ask"></section>
           </div>
+
+          <div id="dots"></div>
         </div>
       </div>
     </div>
