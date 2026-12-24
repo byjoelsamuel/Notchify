@@ -9,9 +9,9 @@ Persona 3 Reload; no game assets are used.
 
 ## Install
 
-Download `Evoker-0.1.0-win-x64.exe` from the releases page and run it. It is portable:
-nothing is installed, and settings live in `%APPDATA%\Evoker\evoker.json`. Deleting
-that file is a full reset.
+Download `Evoker-0.1.0-win-x64.exe` from the releases page and run it. Nothing is
+installed; settings live in `%APPDATA%\Evoker\evoker.json`, and deleting that file is a
+full reset.
 
 Windows SmartScreen warns about an unsigned binary: choose **More info**, then
 **Run anyway**, or build it yourself below.
@@ -61,10 +61,10 @@ Everything is in Settings, reached by the gear. Accent colour, 24 hour clock, se
 Pomodoro lengths, water goal, which desktop widgets show, whether the dock shows, the
 wide home layout, the music art style, and quiet mode, which suppresses the peek.
 
-Weather needs a city, looked up through Open-Meteo; only the place name is sent, and no
-account is required. Prayer times come from the Aladhan API and need a city and country.
-Ask needs your own key for Anthropic, OpenAI, OpenRouter or Gemini. The key is stored in
-your settings file and sent to that provider and nowhere else.
+Weather needs a city, looked up through Open-Meteo; only the place name is sent. Prayer
+times come from the Aladhan API. Neither needs an account. Ask needs your own key for
+Anthropic, OpenAI, OpenRouter or Gemini, stored in your settings file and sent to that
+provider and nowhere else.
 
 ## Building
 
