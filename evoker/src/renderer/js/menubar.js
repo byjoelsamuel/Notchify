@@ -183,18 +183,10 @@ el('s-control').addEventListener('click', (e) =>
     const grid = html('div');
     grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px';
     grid.append(
-      toggleTile('Dock', PATHS.grid, settings.showDock, () =>
-        api.settings.set({ showDock: !settings.showDock })
-      ),
       toggleTile('Quiet', PATHS.moonIcon, settings.quietMode, () =>
         api.settings.set({ quietMode: !settings.quietMode })
       ),
-      toggleTile('Widgets', PATHS.copy, (settings.widgetsOn || []).length > 0, () =>
-        api.settings.set({
-          widgetsOn: (settings.widgetsOn || []).length ? [] : ['clock', 'weather', 'greeting'],
-        })
-      ),
-      toggleTile('Wide home', PATHS.folder, settings.wideHome, () =>
+      toggleTile('Wide home', PATHS.grid, settings.wideHome, () =>
         api.settings.set({ wideHome: !settings.wideHome })
       )
     );

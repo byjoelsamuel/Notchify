@@ -52,7 +52,6 @@ export function mountSettings(ctx, hooks) {
     toggle('24 hour clock', 'clock24h'),
     toggle('Seconds', 'showSeconds'),
     toggle('Menu bar', 'showMenubar'),
-    toggle('Dock', 'showDock'),
     toggle('Quiet mode', 'quietMode'),
     toggle('Prayer times', 'showPrayer'),
     toggle('Wide home', 'wideHome'),
@@ -180,29 +179,6 @@ export function mountSettings(ctx, hooks) {
 
   const leftColumn = html('div', 'scroll');
   leftColumn.style.cssText = 'height:238px;padding-right:5px';
-  // Each widget is its own window, so toggling one creates or closes it rather than
-  // just hiding a panel.
-  const widgetRow = html('div', 'row');
-  widgetRow.style.cssText = 'gap:5px;flex-wrap:wrap';
-  const widgetButtons = [
-    ['Clock', 'clock'],
-    ['Weather', 'weather'],
-    ['Greeting', 'greeting'],
-    ['Calendar', 'calendar'],
-    ['Tasks', 'tasks'],
-  ].map(([label, kind]) => {
-    const button = html('button', 'btn');
-    button.textContent = label;
-    button.dataset.kind = kind;
-    button.addEventListener('click', () => {
-      const on = ctx.settings().widgetsOn || [];
-      const next = on.includes(kind) ? on.filter((k) => k !== kind) : [...on, kind];
-      ctx.save({ widgetsOn: next }).then(() => ctx.refresh());
-    });
-    return button;
-  });
-  fill(widgetRow, widgetButtons);
-
   // Tahoe leaves the strip bare over the wallpaper; the older bars put a tinted
   // sheet behind it. Neither is more correct, so both are offered.
   const barRow = html('div', 'row');
@@ -236,7 +212,6 @@ export function mountSettings(ctx, hooks) {
     field('Display', toggleRow),
     field('Menu bar', barRow, 'A strip across the top edge, with the notch in the middle of it.'),
     field('Music art', styleRow),
-    field('Desktop widgets', widgetRow, 'Drag a widget to move it. They sit on the wallpaper, so an open window covers them.'),
     field('Accent', accentRow),
     field('Pomodoro minutes', pomodoroRow),
   ]);
@@ -261,10 +236,6 @@ export function mountSettings(ctx, hooks) {
     }
     for (const button of barButtons) {
       button.classList.toggle('on', (settings.barStyle || 'classic') === button.dataset.bar);
-    }
-    const widgetsOn = settings.widgetsOn || [];
-    for (const button of widgetButtons) {
-      button.classList.toggle('on', widgetsOn.includes(button.dataset.kind));
     }
     for (const button of styleButtons) {
       button.classList.toggle('on', (settings.mediaStyle || 'vinyl') === button.dataset.style);

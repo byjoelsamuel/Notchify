@@ -1,7 +1,7 @@
 /*
  * Evoker's visual language: dark glass.
  *
- * Panels and widgets are translucent slabs with a lit top edge and a soft drop
+ * Panels and cards are translucent slabs with a lit top edge and a soft drop
  * shadow, so they read as something lying over the wallpaper rather than a window
  * pasted onto it. The Persona 3 inheritance is the palette and the motion, electric
  * blue over near-black and transitions that open faster than they close, rather than
@@ -19,8 +19,11 @@
   --ink: #0f1220;
 
   /* The glass stack: body tint, the lit rim, and the highlight across the top. */
-  --glass: rgba(16, 19, 30, 0.86);
-  --glass-soft: rgba(22, 26, 40, 0.78);
+  /* Opaque enough to read over a bright wallpaper. The earlier values looked right
+     over a dark desktop and went to soup over a white one, which is the case that
+     actually matters: text has to stay legible whatever is behind it. */
+  --glass: rgba(16, 19, 30, 0.95);
+  --glass-soft: rgba(22, 26, 40, 0.92);
   --glass-lit: rgba(255, 255, 255, 0.1);
   --glass-rim: rgba(255, 255, 255, 0.14);
 
@@ -91,7 +94,7 @@ body {
   position: relative;
   background:
     linear-gradient(170deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 42%),
-    linear-gradient(180deg, var(--glass-soft) 0%, var(--glass) 70%, rgba(8, 10, 18, 0.9) 100%);
+    linear-gradient(180deg, var(--glass-soft) 0%, var(--glass) 70%, rgba(8, 10, 18, 0.96) 100%);
   border-radius: var(--r-lg);
   box-shadow:
     var(--shadow),

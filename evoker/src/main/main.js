@@ -5,7 +5,6 @@ const path = require('path');
 const fs = require('fs');
 
 const { Overlays } = require('./windows');
-const { Widgets } = require('./widgets');
 const { Store } = require('./store');
 const { SystemBridge } = require('./services/bridge');
 const net = require('./services/net');
@@ -26,7 +25,6 @@ app.disableHardwareAcceleration();
 const store = new Store();
 const bridge = new SystemBridge();
 const overlays = new Overlays();
-const widgets = new Widgets(store);
 let tray = null;
 
 /** Clipboard history, newest first, in memory only. */
@@ -79,13 +77,13 @@ function buildTray() {
     Menu.buildFromTemplate([
       { label: 'Open panel', click: () => overlays.send('command', 'open') },
       { label: 'Settings', click: () => overlays.send('command', 'settings') },
-      { type: 'separator' },
       {
-        label: 'Show dock',
+        label: 'Show menu bar',
         type: 'checkbox',
-        checked: store.get('showDock'),
+        checked: store.get('showMenubar') !== false,
         click: (item) => {
-          store.set({ showDock: item.checked });
+          store.set({ showMenubar: item.checked });
+          overlays.setBarVisible(item.checked);
           overlays.send('settings', store.get());
         },
       },
@@ -111,10 +109,6 @@ function wireIpc() {
   ipcMain.handle('settings:set', (_e, patch) => {
     const next = store.set(patch || {});
     overlays.send('settings', next);
-    widgets.send('settings', next);
-    // A change to which widgets are on has to create or close windows, not just
-    // repaint the ones already open.
-    if (patch && patch.widgetsOn) widgets.sync();
     if (patch && 'showMenubar' in patch) overlays.setBarVisible(next.showMenubar !== false);
     return next;
   });
@@ -241,23 +235,18 @@ function addToShelf(paths) {
 app.whenReady().then(() => {
   overlays.create();
   overlays.setBarVisible(store.get('showMenubar') !== false);
-  widgets.sync();
   wireIpc();
   buildTray();
 
-  bridge.on('state', (state) => {
-    overlays.send('state', state);
-    widgets.send('state', state);
-  });
+  bridge.on('state', (state) => overlays.send('state', state));
   bridge.start();
 
   setInterval(pollClipboard, 600);
 
-  // The renderers ask for settings themselves, but pushing once on start saves every
-  // widget having to wait a round trip before it can draw anything.
+  // The renderers ask for settings themselves, but pushing once on start saves each
+  // of them a round trip before it can draw anything.
   setTimeout(() => {
     overlays.send('settings', store.get());
-    widgets.send('settings', store.get());
     overlays.send('clipboard', clips);
   }, 400);
 });
@@ -265,6 +254,5 @@ app.whenReady().then(() => {
 app.on('window-all-closed', (event) => event.preventDefault());
 app.on('before-quit', () => {
   bridge.stop();
-  widgets.destroy();
   overlays.destroy();
 });

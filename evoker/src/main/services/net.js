@@ -3,11 +3,11 @@
 const https = require('https');
 
 /**
- * The two network-backed widgets: weather and prayer times.
+ * The two network-backed cards: weather and prayer times.
  *
  * Both use services that need no account and no API key, because a private local tool
  * should not require the user to go and register somewhere before a panel will fill in.
- * Nothing is sent but coordinates or a city name, and only when the widget is enabled.
+ * Nothing is sent but coordinates or a city name, and only when the card is enabled.
  */
 
 const TIMEOUT_MS = 8000;

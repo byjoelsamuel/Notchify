@@ -21,7 +21,6 @@ const path = require('path');
 
 const NOTCH_W = 1180;
 const NOTCH_H = 560;
-const DOCK_H = 190;
 
 /**
  * The menu bar runs the full width of the screen with the notch sitting in the middle
@@ -82,9 +81,8 @@ function overlayOptions(extra) {
 class Overlays {
   constructor() {
     this.notch = null;
-    this.dock = null;
     this.bar = null;
-    this.solid = { notch: false, dock: false, bar: false };
+    this.solid = { notch: false, bar: false };
     this.textFocus = false;
     this.barOpen = false;
     this.barWanted = true;
@@ -110,18 +108,6 @@ class Overlays {
     this.notch.loadFile(path.join(__dirname, '..', 'renderer', 'notch.html'));
     this.notch.once('ready-to-show', () => this.notch.show());
 
-    this.dock = new BrowserWindow(
-      overlayOptions({
-        x: work.x,
-        y: work.y + work.height - DOCK_H,
-        width: work.width,
-        height: DOCK_H,
-        show: false,
-      })
-    );
-    this.dock.loadFile(path.join(__dirname, '..', 'renderer', 'dock.html'));
-    this.dock.once('ready-to-show', () => this.dock.show());
-
     this.bar = new BrowserWindow(
       overlayOptions({
         x: d.bounds.x,
@@ -138,7 +124,7 @@ class Overlays {
       if (this.barWanted) this.bar.showInactive();
     });
 
-    for (const w of [this.bar, this.notch, this.dock]) {
+    for (const w of [this.bar, this.notch]) {
       // 'screen-saver' is the level that survives a full-screen video or game. Plain
       // alwaysOnTop sits below those, and the overlay would vanish exactly when a
       // now-playing readout is most wanted.
@@ -218,12 +204,6 @@ class Overlays {
       width: NOTCH_W,
       height: NOTCH_H,
     });
-    this.dock.setBounds({
-      x: work.x,
-      y: work.y + work.height - DOCK_H,
-      width: work.width,
-      height: DOCK_H,
-    });
   }
 
   /**
@@ -234,7 +214,7 @@ class Overlays {
    */
   setSolid(which, solid) {
     if (!CAN_FORWARD) return;
-    const win = which === 'dock' ? this.dock : which === 'bar' ? this.bar : this.notch;
+    const win = which === 'bar' ? this.bar : this.notch;
     if (!win || win.isDestroyed()) return;
     const wanted = solid || (which === 'notch' && this.textFocus);
     if (wanted === this.solid[which]) return;
@@ -256,16 +236,16 @@ class Overlays {
   }
 
   send(channel, payload) {
-    for (const w of [this.bar, this.notch, this.dock]) {
+    for (const w of [this.bar, this.notch]) {
       if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
     }
   }
 
   destroy() {
-    for (const w of [this.bar, this.notch, this.dock]) {
+    for (const w of [this.bar, this.notch]) {
       if (w && !w.isDestroyed()) w.destroy();
     }
   }
 }
 
-module.exports = { Overlays, NOTCH_W, NOTCH_H, DOCK_H, BAR_H, CAN_FORWARD };
+module.exports = { Overlays, NOTCH_W, NOTCH_H, BAR_H, CAN_FORWARD };

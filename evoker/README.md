@@ -1,12 +1,12 @@
 # Evoker
 
-A menu bar, notch and dock overlay for Windows 11, built with Electron. Dark glass over
-the wallpaper, electric blue, and transitions that open faster than they close. The look
+A menu bar and notch overlay for Windows 11, built with Electron. Dark glass over the
+wallpaper, electric blue, and transitions that open faster than they close. The look
 takes its palette and its motion from Persona 3 Reload; no game assets are used.
 
 ## Install
 
-Download `Evoker-0.4.0-win-x64.exe` from the releases page and run it. Nothing is
+Download `Evoker-0.5.0-win-x64.exe` from the releases page and run it. Nothing is
 installed; settings live in `%APPDATA%\Evoker\evoker.json`, and deleting it resets
 everything. SmartScreen warns about an unsigned binary: choose **More info**, then
 **Run anyway**, or build it yourself below.
@@ -28,35 +28,26 @@ scroll, or the left and right keys:
 | Settings | Everything configurable, reached by the gear |
 
 A track change raises a one-line peek that falls back by itself. Dropping files on the
-panel puts them on the shelf. The dock sits off screen until the cursor reaches the
-bottom edge, then lists what is running.
+panel puts them on the shelf.
 
 Between midnight and one the palette turns green over black.
 
-With the menu bar on, the notch keeps only what the bar has no room for, which is the
-track that is playing; the clock and battery are not repeated. Wide home adds a third
-column and broadens the panel to suit. The music art switches
-between a record and a cassette whose spools wind as the track plays; click it, or set
-it under Settings.
-
-The dock carries a dot-matrix clock, media controls, the day's arc, a battery ring and
-whatever is running. Desktop widgets sit on the wallpaper: a clock with battery,
-weather, a greeting, a calendar and your open tasks. Drag one to move it; the position
-is remembered. They are deliberately not always on top, so an open window covers them,
-which is what a desktop widget should do.
+With the bar on, the notch keeps only what it has no room for, the track that is
+playing; the clock and battery are not repeated. Wide home adds a third column and
+broadens the panel to suit. The music art switches between a record and a cassette
+whose spools wind as the track plays; click it, or set it under Settings.
 
 ## Controls
 
 Hover the notch to open it; click to keep it open, Escape to release. Page with the
-arrow keys, the dots, the side arrows, or a sideways scroll. The cursor at the bottom
-edge raises the dock. Dropping files on the open panel puts them on the shelf. Quit from
-the tray or Settings.
+arrow keys, the dots, the side arrows, or a sideways scroll. Dropping files on the open panel puts them on the
+shelf. Quit from the tray or Settings.
 
 ## Configuration
 
 Everything is in Settings, reached by the gear. Accent colour, 24 hour clock, seconds,
-Pomodoro lengths, water goal, which widgets show, the menu bar and dock, its finish,
-the wide home layout, the music art, and quiet mode, which suppresses the peek.
+Pomodoro lengths, water goal, the menu bar and its finish, the wide home layout, the
+music art, and quiet mode, which suppresses the peek.
 
 Weather needs a city, looked up through Open-Meteo; only the place name is sent. Prayer
 times come from the Aladhan API. Neither needs an account. Ask needs your own key for
@@ -73,10 +64,10 @@ npm run dist                    # portable exe into dist/
 
 ## How it works
 
-The menu bar, notch and dock are transparent, frameless, always-on-top windows. The
-notch and dock are created at full size and never resized, so expanding is a CSS
-transform: nothing reflows mid-animation. Each desktop widget is its own window, sized
-to its content, so dragging is the window moving.
+The menu bar and notch are transparent, frameless, always-on-top windows. The notch is
+created at full size and never resized, so expanding is a CSS transform: nothing
+reflows mid-animation. The bar is only as tall as its strip until a popover needs room
+below it.
 
 The glass is tinted and lit rather than genuinely blurred. `backdrop-filter` composites
 only within its own window, and the wallpaper behind a transparent Electron window is

@@ -18,7 +18,6 @@ const DEFAULTS = {
   accent: '#2f6bff',
   clock24h: true,
   showSeconds: false,
-  showDock: true,
   notifications: true,
   quietMode: false,
   // Focus
@@ -36,10 +35,8 @@ const DEFAULTS = {
   wideHome: false,
   showMenubar: true,
   barStyle: 'classic',
-  widgetsOn: ['clock', 'weather', 'greeting'],
-  widgets: {},
   shelf: [],
-  // Location-driven widgets
+  // Location-driven cards
   weatherLat: null,
   weatherLon: null,
   weatherPlace: '',
