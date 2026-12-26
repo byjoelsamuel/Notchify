@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('evoker', {
   onCommand: on('command'),
 
   setSolid: (which, solid) => ipcRenderer.send('solid', { which, solid }),
+  bar: { open: (on) => ipcRenderer.send('bar:open', Boolean(on)) },
   setTextFocus: (on) => ipcRenderer.send('text-focus', on),
 
   media: (command) => ipcRenderer.send('media', command),

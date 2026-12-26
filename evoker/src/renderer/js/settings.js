@@ -51,6 +51,7 @@ export function mountSettings(ctx, hooks) {
   const toggles = [
     toggle('24 hour clock', 'clock24h'),
     toggle('Seconds', 'showSeconds'),
+    toggle('Menu bar', 'showMenubar'),
     toggle('Dock', 'showDock'),
     toggle('Quiet mode', 'quietMode'),
     toggle('Prayer times', 'showPrayer'),
@@ -178,7 +179,7 @@ export function mountSettings(ctx, hooks) {
   columns.style.cssText = 'gap:12px;height:100%';
 
   const leftColumn = html('div', 'scroll');
-  leftColumn.style.cssText = 'height:280px;padding-right:5px';
+  leftColumn.style.cssText = 'height:238px;padding-right:5px';
   // Each widget is its own window, so toggling one creates or closes it rather than
   // just hiding a panel.
   const widgetRow = html('div', 'row');
@@ -202,6 +203,24 @@ export function mountSettings(ctx, hooks) {
   });
   fill(widgetRow, widgetButtons);
 
+  // Tahoe leaves the strip bare over the wallpaper; the older bars put a tinted
+  // sheet behind it. Neither is more correct, so both are offered.
+  const barRow = html('div', 'row');
+  barRow.style.gap = '5px';
+  const barButtons = [
+    ['Tinted', 'classic'],
+    ['Clear', 'tahoe'],
+  ].map(([label, value]) => {
+    const button = html('button', 'btn');
+    button.textContent = label;
+    button.dataset.bar = value;
+    button.addEventListener('click', () => {
+      ctx.save({ barStyle: value }).then(() => ctx.refresh());
+    });
+    return button;
+  });
+  fill(barRow, barButtons);
+
   const styleRow = html('div', 'row');
   styleRow.style.cssText = 'gap:5px';
   const styleButtons = [['Record', 'vinyl'], ['Cassette', 'cassette']].map(([label, value]) => {
@@ -215,6 +234,7 @@ export function mountSettings(ctx, hooks) {
 
   fill(leftColumn, [
     field('Display', toggleRow),
+    field('Menu bar', barRow, 'A strip across the top edge, with the notch in the middle of it.'),
     field('Music art', styleRow),
     field('Desktop widgets', widgetRow, 'Drag a widget to move it. They sit on the wallpaper, so an open window covers them.'),
     field('Accent', accentRow),
@@ -222,7 +242,7 @@ export function mountSettings(ctx, hooks) {
   ]);
 
   const rightColumn = html('div', 'scroll');
-  rightColumn.style.cssText = 'height:280px;padding-right:5px';
+  rightColumn.style.cssText = 'height:238px;padding-right:5px';
   fill(rightColumn, [
     field('Weather location', placeInput, 'Looked up through Open-Meteo. Only the place name is sent.'),
     field('Prayer times', prayerRow, 'Times come from the Aladhan API.'),
@@ -238,6 +258,9 @@ export function mountSettings(ctx, hooks) {
     const settings = ctx.settings();
     for (const button of toggles) {
       button.classList.toggle('on', !!settings[button.dataset.key]);
+    }
+    for (const button of barButtons) {
+      button.classList.toggle('on', (settings.barStyle || 'classic') === button.dataset.bar);
     }
     const widgetsOn = settings.widgetsOn || [];
     for (const button of widgetButtons) {

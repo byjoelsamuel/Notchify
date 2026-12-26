@@ -98,6 +98,8 @@ function buildTray() {
 
 function wireIpc() {
   ipcMain.on('solid', (_e, { which, solid }) => overlays.setSolid(which, solid));
+  ipcMain.on('bar:open', (_e, on) => overlays.setBarOpen(Boolean(on)));
+
   ipcMain.on('text-focus', (_e, on) => overlays.setTextFocus(on));
   ipcMain.on('media', (_e, command) => bridge.media(command));
   ipcMain.on('volume', (_e, delta) => bridge.setVolume(delta));
@@ -113,6 +115,7 @@ function wireIpc() {
     // A change to which widgets are on has to create or close windows, not just
     // repaint the ones already open.
     if (patch && patch.widgetsOn) widgets.sync();
+    if (patch && 'showMenubar' in patch) overlays.setBarVisible(next.showMenubar !== false);
     return next;
   });
 
@@ -237,6 +240,7 @@ function addToShelf(paths) {
 
 app.whenReady().then(() => {
   overlays.create();
+  overlays.setBarVisible(store.get('showMenubar') !== false);
   widgets.sync();
   wireIpc();
   buildTray();

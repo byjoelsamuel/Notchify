@@ -64,7 +64,7 @@ export function mount(ctx) {
   let selected = null;
 
   const listHost = html('div', 'scroll');
-  listHost.style.cssText = 'height:214px;padding-right:4px';
+  listHost.style.cssText = 'height:172px;padding-right:4px';
 
   const zoneGrid = html('div');
   zoneGrid.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px';

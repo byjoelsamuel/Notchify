@@ -34,6 +34,8 @@ const DEFAULTS = {
   clipboardLimit: 25,
   mediaStyle: 'vinyl',
   wideHome: false,
+  showMenubar: true,
+  barStyle: 'classic',
   widgetsOn: ['clock', 'weather', 'greeting'],
   widgets: {},
   shelf: [],

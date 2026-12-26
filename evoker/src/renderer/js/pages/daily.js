@@ -29,7 +29,7 @@ export function mount(ctx) {
   fill(tabRow, tabs);
 
   const host = html('div', 'scroll');
-  host.style.cssText = 'height:252px;padding-right:4px';
+  host.style.cssText = 'height:210px;padding-right:4px';
 
   /**
    * The task field is built once and reused.

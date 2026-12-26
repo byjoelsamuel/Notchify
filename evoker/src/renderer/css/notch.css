@@ -22,8 +22,8 @@
 }
 
 #panel.peek { width: 430px; height: 80px; }
-#panel.open { width: 744px; height: 362px; }
-#panel.open.wide { width: 1016px; height: 392px; }
+#panel.open { width: 724px; height: 320px; }
+#panel.open.wide { width: 996px; height: 352px; }
 
 /* ---------------------------------------------------------------- Collapsed */
 
@@ -156,7 +156,7 @@
   font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
-  min-width: 96px;
+  flex: 1;
 }
 
 #top-centre {
@@ -279,16 +279,17 @@
 .col {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 9px;
   min-height: 0;
 }
 
 .col .card {
-  flex: 1;
+  flex: none;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 11px 14px;
+  padding: 12px 15px;
 }
 
 .col .card[hidden] { display: none; }

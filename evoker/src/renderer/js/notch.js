@@ -1,11 +1,10 @@
 import {
-  el, html, fill, clockText, dayText, moonPhase, isDarkHour, partOfDay, ring,
+  el, html, fill, clockText, dayText, moonPhase, isDarkHour, ring,
 } from './util.js';
 import * as musicPage from './pages/music.js';
 import * as focusPage from './pages/focus.js';
 import * as dailyPage from './pages/daily.js';
 import * as stagePage from './pages/stage.js';
-import * as controlPage from './pages/control.js';
 import * as askPage from './pages/ask.js';
 import { mountSettings } from './settings.js';
 
@@ -24,7 +23,7 @@ const PEEK_MS = 3600;
 const CLOSE_GRACE_MS = 380;
 
 /** Page order, which is also the order the dots and the arrows walk. */
-const PAGES = ['home', 'music', 'focus', 'daily', 'stage', 'control', 'ask', 'settings'];
+const PAGES = ['home', 'music', 'focus', 'daily', 'stage', 'ask', 'settings'];
 
 let settings = {};
 let systemState = { media: null, battery: null, network: null, brightness: null };
@@ -271,12 +270,16 @@ function drawChrome() {
 
   document.documentElement.dataset.hour = isDarkHour(now) ? 'dark' : 'day';
 
+  // With the menu bar showing, the pill's clock, moon and battery are a second copy
+  // of what is already two inches away. The pill keeps only what the bar has no room
+  // for: what is playing.
+  const barOn = settings.showMenubar !== false;
+  el('pill-clock').hidden = barOn;
+  el('pill-moon').hidden = barOn;
+  el('pill-batt').hidden = barOn;
   el('pill-clock').textContent = clockText(now, use24h, false);
   el('home-clock').textContent = clockText(now, use24h, settings.showSeconds);
   el('home-day').textContent = dayText(now);
-  el('top-time').textContent = clockText(now, use24h, false);
-  el('top-date').textContent = `${partOfDay(now)} \u00B7 ${dayText(now)}`;
-  el('top-moon').textContent = moon.glyph;
   el('pill-moon').textContent = moon.glyph;
 
   const media = systemState.media;
@@ -290,10 +293,6 @@ function drawChrome() {
 
   const battery = systemState.battery;
   el('pill-batt').textContent = battery ? `${battery.percent}%` : '';
-  el('chip-batt-text').textContent = battery
-    ? `${battery.percent}%${battery.charging ? ' \u26A1' : ''}`
-    : 'AC';
-  el('chip-batt').classList.toggle('alert', !!battery && !battery.charging && battery.percent <= 20);
 
   drawWater();
 
@@ -347,8 +346,6 @@ async function refreshWeather() {
     html('div', 'muted', `${result.condition}, feels like ${result.feelsLike}\u00B0`),
     html('div', 'faint', settings.weatherPlace || ''),
   ]);
-  el('chip-weather').hidden = false;
-  el('chip-weather-text').textContent = `${result.temperature}\u00B0`;
 }
 
 async function refreshPrayer() {
@@ -395,7 +392,6 @@ pages.music = musicPage.mount(ctx);
 pages.focus = focusPage.mount(ctx);
 pages.daily = dailyPage.mount(ctx);
 pages.stage = stagePage.mount(ctx);
-pages.control = controlPage.mount(ctx);
 pages.ask = askPage.mount(ctx);
 pages.settings = mountSettings(ctx, { refreshWeather, refreshPrayer });
 

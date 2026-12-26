@@ -200,4 +200,12 @@ export const PATHS = {
   folder: 'M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8l-2-2z',
   reset: 'M12 5V1L7 6l5 5V7a6 6 0 11-6 6H4a8 8 0 108-8z',
   send: 'M2 21l21-9L2 3v7l15 2-15 2v7z',
+  // Filled subpaths throughout: icon() paints with fill, never stroke.
+  sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1l1.4-1.4 2.1 2.1-1.4 1.4zM17.7 4.2l1.4 1.4-2.1 2.1-1.4-1.4zM5.6 19.8l-1.4-1.4 2.1-2.1 1.4 1.4z',
+  speaker: 'M4 9v6h4l5 5V4L8 9H4zm13.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4z',
+  wifi: 'M12 20l3-3a4.2 4.2 0 00-6 0l3 3zm0-14a14 14 0 00-9.9 4.1l1.8 1.8a11.4 11.4 0 0116.2 0l1.8-1.8A14 14 0 0012 6zm0 5a8.5 8.5 0 00-6 2.5l1.8 1.8a6 6 0 018.4 0l1.8-1.8A8.5 8.5 0 0012 11z',
+  moonIcon: 'M12 3a9 9 0 109 9 7 7 0 01-9-9z',
+  grid: 'M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z',
+  bolt: 'M13 2L4 14h6l-1 8 9-12h-6l1-8z',
+  note: 'M12 3v10.6A4 4 0 1014 17V7h4V3h-6z',
 };

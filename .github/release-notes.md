@@ -48,7 +48,19 @@ region OCR, and an application launcher on Ctrl+Alt+Space.
 Roughly 6 MB against Evoker's 71 MB, at the cost of a smaller feature set and a plainer
 interface.
 
-## New in 0.3.0
+## New in 0.4.0
+
+A menu bar across the top edge, with the notch sitting in the middle of it rather than
+on top of it. Its left half names the focused application and offers Window and Arrange
+menus that act on it; its right half holds status items that open popovers, including a
+Control Centre with brightness, volume and quick toggles. Tinted or clear, under
+Settings.
+
+With the bar on, the notch drops its clock, moon and battery instead of repeating what
+is an inch away, and the Control page is gone: its sliders live in Control Centre now.
+Cards are sized to their contents rather than stretched, and the panel is shorter.
+
+## In 0.3.0
 
 The interface is now dark glass: translucent slabs with a lit top edge and a soft
 shadow, in place of the angular first draft. The palette and the motion are unchanged.

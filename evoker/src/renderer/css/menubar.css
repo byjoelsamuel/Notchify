@@ -1,0 +1,203 @@
+/* The menu bar: a full-width strip along the top edge, with the notch in the middle. */
+
+#bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  display: flex;
+  align-items: stretch;
+  font-size: 12.5px;
+  color: var(--ice);
+  /* Tahoe leaves the strip bare and lets the wallpaper through; the older bars put a
+     tinted sheet behind it. Both are offered, so this base stays unpainted. */
+  background: transparent;
+}
+
+:root[data-bar="classic"] #bar {
+  background: linear-gradient(180deg, rgba(14, 17, 26, 0.82), rgba(10, 12, 20, 0.74));
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Without a sheet behind it, text needs its own edge to stay legible on a pale
+   wallpaper. A shadow costs nothing and does not tint the bar. */
+:root[data-bar="tahoe"] #bar-left,
+:root[data-bar="tahoe"] #bar-right {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-bar="tahoe"] .status svg,
+:root[data-bar="tahoe"] .mark {
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+
+#bar-left,
+#bar-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 7px;
+}
+
+#bar-gap { flex: 1; }
+
+.mark {
+  width: 13px;
+  height: 13px;
+  margin: 0 7px 0 3px;
+  flex: none;
+  background: var(--accent);
+  /* The app's own mark: a block with a bite out of the top, the same motif as the
+     icon. The outline is traced once; a path that doubles back fills as a square. */
+  clip-path: polygon(0 0, 34% 0, 34% 30%, 66% 30%, 66% 0, 100% 0, 100% 100%, 0 100%);
+  border-radius: 2px;
+  opacity: 0.95;
+}
+
+.menu-title,
+.status {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  padding: 0 8px;
+  height: 22px;
+  border-radius: 6px;
+  cursor: default;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background 0.12s var(--ease-in-out);
+}
+
+.menu-title.app { font-weight: 700; }
+
+.menu-title:hover,
+.status:hover,
+.menu-title.open,
+.status.open {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.status svg { width: 15px; height: 15px; display: block; }
+.status.wide { font-variant-numeric: tabular-nums; }
+
+#s-media { max-width: 190px; overflow: hidden; }
+#s-media span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+/* --------------------------------------------------------------- Popovers */
+
+.pop {
+  position: absolute;
+  top: 32px;
+  border-radius: 16px;
+  padding: 14px;
+  min-width: 190px;
+  transform-origin: top center;
+  animation: pop-in 0.16s var(--ease-snap);
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.pop .row-sp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pop-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 12.5px;
+  background: none;
+  border: none;
+  color: var(--ice);
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pop-item:hover { background: rgba(255, 255, 255, 0.1); }
+.pop-item.on { background: var(--accent); color: #fff; }
+
+.pop-label {
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ice-faint);
+  font-weight: 700;
+  margin: 2px 0 7px;
+}
+
+/* A control tile: the square toggles in the middle of Control Centre. */
+.tile-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ice);
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  transition: background 0.14s var(--ease-in-out);
+}
+
+.tile-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.tile-btn.on { background: var(--accent); border-color: transparent; color: #fff; }
+.tile-btn svg { width: 16px; height: 16px; }
+
+.slider-row { display: flex; align-items: center; gap: 10px; margin: 9px 0; }
+.slider-row svg { width: 15px; height: 15px; flex: none; color: var(--ice-dim); }
+
+input[type="range"].sl {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 22px;
+  background: none;
+  cursor: pointer;
+}
+
+input[type="range"].sl::-webkit-slider-runnable-track {
+  height: 22px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+input[type="range"].sl::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* A menu bar item keeps focus after a click, and the default ring reads as an error
+   badge on a 22-pixel chip. Hover and the open state already show what is active. */
+.menu-title:focus,
+.status:focus { outline: none; }
